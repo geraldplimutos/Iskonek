@@ -45,7 +45,6 @@ a { text-decoration: none; }
     color: #2b2100;
     border: 1px solid var(--yellow);
     border-radius: 9px;
-    padding: .68rem 1.45rem;
     font-weight: 700;
 }
 .btn-nav:hover { background: #ffe16a; border-color: #ffe16a; color: #2b2100; }
