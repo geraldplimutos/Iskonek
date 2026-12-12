@@ -1,44 +1,23 @@
 
 document.addEventListener('DOMContentLoaded', function () {
 
-    // ==========================================
-    // ADMIN SIDEBAR
-    // ==========================================
-
-    const sidebar = document.getElementById('adminSidebar');
-    const backdrop = document.getElementById('sidebarBackdrop');
-    const toggleButton = document.getElementById('sidebarToggle');
-    const closeButton = document.getElementById('sidebarClose');
-
-    function openSidebar() {
-        sidebar?.classList.add('show');
-        backdrop?.classList.add('show');
-        document.body.style.overflow = 'hidden';
-    }
-
-    function closeSidebar() {
-        sidebar?.classList.remove('show');
-        backdrop?.classList.remove('show');
-        document.body.style.overflow = '';
-    }
-
-    toggleButton?.addEventListener('click', openSidebar);
-    closeButton?.addEventListener('click', closeSidebar);
-    backdrop?.addEventListener('click', closeSidebar);
-
-    window.addEventListener('resize', function () {
-        if (window.innerWidth >= 992) {
-            closeSidebar();
-        }
-    });
-
+    'use strict';
 
     // ==========================================
     // SHARED HELPERS
     // ==========================================
 
+    const $ = (selector, parent = document) =>
+        parent.querySelector(selector);
+
+    const $$ = (selector, parent = document) =>
+        Array.from(parent.querySelectorAll(selector));
+
+    const getElement = id => document.getElementById(id);
+
     function getLocalDateValue() {
         const date = new Date();
+
         const year = date.getFullYear();
         const month = String(date.getMonth() + 1).padStart(2, '0');
         const day = String(date.getDate()).padStart(2, '0');
@@ -46,7 +25,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return `${year}-${month}-${day}`;
     }
 
-    function formatCustodyDate(dateValue) {
+    function formatDate(dateValue) {
         if (!dateValue) return '-';
 
         const date = new Date(`${dateValue}T00:00:00`);
@@ -63,21 +42,101 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function escapeHTML(value) {
-        return String(value ?? '').replace(/[&<>"']/g, function (character) {
-            return {
-                '&': '&amp;',
-                '<': '&lt;',
-                '>': '&gt;',
-                '"': '&quot;',
-                "'": '&#039;'
-            }[character];
-        });
+        return String(value ?? '').replace(/[&<>"']/g, character => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        })[character]);
+    }
+
+    function setText(id, value, fallback = '-') {
+        const element = getElement(id);
+
+        if (element) {
+            element.textContent = value || fallback;
+        }
+    }
+
+    function setValue(id, value) {
+        const element = getElement(id);
+
+        if (element) {
+            element.value = value ?? '';
+        }
+    }
+
+    function showModal(element) {
+        if (!element || !window.bootstrap?.Modal) return null;
+
+        const modal = bootstrap.Modal.getOrCreateInstance(element);
+        modal.show();
+
+        return modal;
+    }
+
+    function hideModal(element) {
+        if (!element || !window.bootstrap?.Modal) return;
+
+        bootstrap.Modal.getInstance(element)?.hide();
+    }
+
+    function parseJSON(value, fallback = []) {
+        try {
+            return JSON.parse(value || JSON.stringify(fallback));
+        } catch {
+            return fallback;
+        }
     }
 
 
     // ==========================================
-    // REPORTS MANAGEMENT
+    // ADMIN SIDEBAR
     // ==========================================
+
+    const sidebar = getElement('adminSidebar');
+    const backdrop = getElement('sidebarBackdrop');
+
+    function openSidebar() {
+        sidebar?.classList.add('show');
+        backdrop?.classList.add('show');
+
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeSidebar() {
+        sidebar?.classList.remove('show');
+        backdrop?.classList.remove('show');
+
+        document.body.style.overflow = '';
+    }
+
+    getElement('sidebarToggle')?.addEventListener('click', openSidebar);
+    getElement('sidebarClose')?.addEventListener('click', closeSidebar);
+    backdrop?.addEventListener('click', closeSidebar);
+
+    window.addEventListener('resize', function () {
+        if (window.innerWidth >= 992) {
+            closeSidebar();
+        }
+    });
+
+
+    // ==========================================
+    // REPORT MANAGEMENT
+    // ==========================================
+
+    const reportStatusClasses = {
+        Active: 'status-badge active report-status-badge',
+        'In Custody': 'status-badge in-custody report-status-badge',
+        Resolved: 'status-badge resolved report-status-badge',
+        Archived: 'status-badge archived report-status-badge'
+    };
+
+    function getReportId(button) {
+        return button?.dataset.id || button?.dataset.reportId || '';
+    }
 
     // VIEW REPORT DETAILS
 
@@ -89,25 +148,34 @@ document.addEventListener('DOMContentLoaded', function () {
         const data = button.dataset;
 
         const fields = {
-            reportId: data.reportId,
-            item: data.item,
-            type: data.type,
-            category: data.category,
-            location: data.location,
-            date: data.date,
-            reporter: data.reporter,
-            status: data.status,
-            description: data.description,
-            contact: data.contact
+            detailReportId: getReportId(button),
+            detailItem: data.item,
+            detailType: data.type,
+            detailCategory: data.category,
+            detailLocation: data.location,
+            detailDate: data.date,
+            detailReporter: data.reporter,
+            detailStatus: data.status,
+            detailDescription: data.description,
+            detailContact: data.contact
         };
 
-        Object.entries(fields).forEach(([key, value]) => {
-            const element = document.getElementById(`detail${key.charAt(0).toUpperCase()}${key.slice(1)}`);
-
-            if (element) {
-                element.textContent = value || '-';
-            }
+        Object.entries(fields).forEach(([id, value]) => {
+            setText(id, value);
         });
+
+        const imageContainer = getElement('detailImageContainer');
+        const imageElement = getElement('detailImage');
+
+        if (imageContainer && imageElement) {
+            if (data.image) {
+                imageElement.src = data.image;
+                imageContainer.classList.remove('d-none');
+            } else {
+                imageElement.removeAttribute('src');
+                imageContainer.classList.add('d-none');
+            }
+        }
     });
 
 
@@ -121,7 +189,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const data = button.dataset;
 
         const fields = {
-            editReportId: data.reportId,
+            editReportId: getReportId(button),
             editItemName: data.item,
             editCategory: data.category,
             editLocation: data.location,
@@ -134,72 +202,145 @@ document.addEventListener('DOMContentLoaded', function () {
         };
 
         Object.entries(fields).forEach(([id, value]) => {
-            const element = document.getElementById(id);
-
-            if (element) {
-                element.value = value || '';
-            }
+            setValue(id, value);
         });
     });
 
 
-    // ARCHIVE REPORT
+    // REPORT ARCHIVE / RESTORE CONFIRMATION
+
+    const reportArchiveModal = getElement('archiveConfirmationModal');
+    const reportRestoreModal = getElement('restoreConfirmationModal');
+
+    let selectedReportButton = null;
+
+    function openReportConfirmation(button, modalElement, action) {
+        if (!modalElement) {
+            alert('Confirmation modal could not be found.');
+            return;
+        }
+
+        selectedReportButton = button;
+
+        const itemName = button.dataset.item || 'this report';
+        const message = $('.modal-body p', modalElement);
+
+        if (message) {
+            message.textContent = action === 'archive'
+                ? `Are you sure you want to archive "${itemName}"?`
+                : `Are you sure you want to restore "${itemName}"?`;
+        }
+
+        showModal(modalElement);
+    }
+
+    // OPEN ARCHIVE CONFIRMATION
 
     document.addEventListener('click', function (event) {
         const button = event.target.closest('.archive-report-btn');
 
         if (!button) return;
 
-        if (!confirm('Are you sure you want to archive this report?')) {
-            return;
-        }
-
-        const row = button.closest('tr');
-        if (!row) return;
-
-        const statusBadge = row.querySelector('.report-status-badge');
-
-        if (statusBadge) {
-            statusBadge.textContent = 'Archived';
-            statusBadge.className = 'badge bg-secondary-subtle text-secondary report-status-badge';
-        }
-
-        row.dataset.archived = 'true';
-
-        button.classList.add('d-none');
-
-        const restoreButton = row.querySelector('.restore-report-btn');
-        restoreButton?.classList.remove('d-none');
+        openReportConfirmation(
+            button,
+            reportArchiveModal,
+            'archive'
+        );
     });
 
-
-    // RESTORE REPORT
+    // OPEN RESTORE CONFIRMATION
 
     document.addEventListener('click', function (event) {
         const button = event.target.closest('.restore-report-btn');
 
         if (!button) return;
 
-        if (!confirm('Restore this report?')) {
-            return;
-        }
+        openReportConfirmation(
+            button,
+            reportRestoreModal,
+            'restore'
+        );
+    });
+
+    // UPDATE REPORT STATUS
+
+    function updateReportStatus(button, status) {
+        if (!button) return;
 
         const row = button.closest('tr');
+
         if (!row) return;
 
-        const statusBadge = row.querySelector('.report-status-badge');
+        const badge = $('.report-status-badge', row);
 
-        if (statusBadge) {
-            statusBadge.textContent = 'Active';
-            statusBadge.className = 'badge bg-success-subtle text-success report-status-badge';
+        if (badge) {
+            badge.textContent = status;
+            badge.className =
+                reportStatusClasses[status] ||
+                'status-badge report-status-badge';
         }
 
-        row.dataset.archived = 'false';
+        const isArchived = status === 'Archived';
 
-        button.classList.add('d-none');
+        button.className = isArchived
+            ? 'btn btn-sm btn-outline-success restore-report-btn'
+            : 'btn btn-sm btn-outline-secondary archive-report-btn';
 
-        const archiveButton = row.querySelector('.archive-report-btn');
-        archiveButton?.classList.remove('d-none');
+        button.innerHTML = isArchived
+            ? '<i class="bi bi-arrow-counterclockwise"></i>'
+            : '<i class="bi bi-archive"></i>';
+
+        button.title = isArchived ? 'Restore Report' : 'Archive Report';
+        button.dataset.status = status;
+
+        // Keep the original report information available.
+        if (!isArchived) {
+            delete button.dataset.previousStatus;
+        }
+    }
+
+    // CONFIRM ARCHIVE
+
+    getElement('confirmArchiveRecordBtn')?.addEventListener('click', function () {
+
+        if (!selectedReportButton) return;
+
+        const currentStatus =
+            selectedReportButton.closest('tr')
+                ?.querySelector('.report-status-badge')
+                ?.textContent.trim() || 'Active';
+
+        selectedReportButton.dataset.previousStatus = currentStatus;
+
+        updateReportStatus(selectedReportButton, 'Archived');
+
+        hideModal(reportArchiveModal);
+        selectedReportButton = null;
+    });
+
+    // CONFIRM RESTORE
+
+    getElement('confirmRestoreRecordBtn')?.addEventListener('click', function () {
+
+        if (!selectedReportButton) return;
+
+        const previousStatus =
+            selectedReportButton.dataset.previousStatus || 'Active';
+
+        updateReportStatus(selectedReportButton, previousStatus);
+
+        hideModal(reportRestoreModal);
+        selectedReportButton = null;
+    });
+
+    // CLEAR SELECTION WHEN MODAL CLOSES
+
+    reportArchiveModal?.addEventListener('hidden.bs.modal', function () {
+        selectedReportButton = null;
+    });
+
+    reportRestoreModal?.addEventListener('hidden.bs.modal', function () {
+        selectedReportButton = null;
     });
 
 
@@ -210,7 +351,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!button) return;
 
-        if (!confirm('Are you sure you want to permanently delete this report from the current view?')) {
+        const reportId = button.dataset.id || 'this report';
+
+        if (!confirm(`Are you sure you want to permanently delete ${reportId} from the current view?`)) {
             return;
         }
 
@@ -222,19 +365,17 @@ document.addEventListener('DOMContentLoaded', function () {
     // CUSTODY HISTORY
     // ==========================================
 
+    let activeCustodyButton = null;
+
     function getCustodyHistory(button) {
-        try {
-            return JSON.parse(button.dataset.history || '[]');
-        } catch (error) {
-            return [];
-        }
+        return parseJSON(button?.dataset.history, []);
     }
 
     function renderCustodyHistory(button) {
-        const timeline = document.getElementById('custodyHistoryTimeline');
-        const count = document.getElementById('custodyHistoryCount');
+        const timeline = getElement('custodyHistoryTimeline');
+        const count = getElement('custodyHistoryCount');
 
-        if (!timeline) return;
+        if (!timeline || !button) return;
 
         const history = getCustodyHistory(button);
 
@@ -252,6 +393,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <small>No activity history available.</small>
                 </div>
             `;
+
             return;
         }
 
@@ -263,6 +405,7 @@ document.addEventListener('DOMContentLoaded', function () {
         };
 
         history.slice().reverse().forEach(activity => {
+
             const item = document.createElement('div');
             item.className = 'custody-history-item';
 
@@ -270,7 +413,8 @@ document.addEventListener('DOMContentLoaded', function () {
             iconWrapper.className = 'custody-history-icon';
 
             const icon = document.createElement('i');
-            icon.className = `bi ${icons[activity.type] || 'bi-activity'}`;
+            icon.className =
+                `bi ${icons[activity.type] || 'bi-activity'}`;
 
             iconWrapper.appendChild(icon);
 
@@ -308,9 +452,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const history = getCustodyHistory(button);
 
         history.push({
-            type: type,
-            title: title,
-            description: description,
+            type,
+            title,
+            description,
             performedBy: 'Administrator',
             timestamp: new Date().toISOString()
         });
@@ -324,63 +468,151 @@ document.addEventListener('DOMContentLoaded', function () {
 
 
     // ==========================================
-    // CUSTODY SUMMARY COUNTERS
+    // CUSTODY STATUS HELPERS
     // ==========================================
 
-    function updateCustodyCount() {
-        const rows = document.querySelectorAll('#custodyTableBody tr');
-
-        let available = 0;
-        let claimed = 0;
-        let disposed = 0;
-
-        rows.forEach(row => {
-            const button = row.querySelector('.view-custody-btn');
-
-            if (!button) return;
-
-            const status = button.dataset.status;
-
-            if (status === 'Available') available++;
-            if (status === 'Claimed') claimed++;
-            if (status === 'Disposed') disposed++;
-        });
-
-        const totalElement = document.getElementById('totalCustodyCount');
-        const availableElement = document.getElementById('availableCustodyCount');
-        const claimedElement = document.getElementById('claimedCustodyCount');
-        const disposedElement = document.getElementById('disposedCustodyCount');
-
-        if (totalElement) totalElement.textContent = rows.length;
-        if (availableElement) availableElement.textContent = available;
-        if (claimedElement) claimedElement.textContent = claimed;
-        if (disposedElement) disposedElement.textContent = disposed;
-    }
-
-    function updateCustodyStatusCounts(oldStatus, newStatus) {
-        updateCustodyCount();
-    }
-
-
-    // ==========================================
-    // CUSTODY STATUS BADGE
-    // ==========================================
+    const custodyStatusClasses = {
+        Available: 'bg-success-subtle text-success',
+        Claimed: 'bg-primary-subtle text-primary',
+        Disposed: 'bg-secondary-subtle text-secondary'
+    };
 
     function getCustodyStatusClass(status) {
-        const classes = {
-            Available: 'bg-success-subtle text-success',
-            Claimed: 'bg-primary-subtle text-primary',
-            Disposed: 'bg-secondary-subtle text-secondary'
-        };
-
-        return classes[status] || 'bg-light text-dark';
+        return custodyStatusClasses[status] || 'bg-light text-dark';
     }
 
     function updateCustodyStatusBadge(element, status) {
         if (!element) return;
 
         element.textContent = status;
-        element.className = `badge ${getCustodyStatusClass(status)}`;
+        element.className =
+            `badge ${getCustodyStatusClass(status)}`;
+    }
+
+
+    // ==========================================
+    // CUSTODY SUMMARY COUNTERS
+    // ==========================================
+
+    function updateCustodyCount() {
+        const tableBody = getElement('custodyTableBody');
+
+        if (!tableBody) return;
+
+        const rows = $$('tr', tableBody);
+
+        const counts = {
+            Available: 0,
+            Claimed: 0,
+            Disposed: 0
+        };
+
+        rows.forEach(row => {
+            const button = $('.view-custody-btn', row);
+
+            if (button && Object.hasOwn(counts, button.dataset.status)) {
+                counts[button.dataset.status]++;
+            }
+        });
+
+        setText('totalCustodyCount', rows.length);
+        setText('availableCustodyCount', counts.Available);
+        setText('claimedCustodyCount', counts.Claimed);
+        setText('disposedCustodyCount', counts.Disposed);
+    }
+
+
+    // ==========================================
+    // CUSTODY PAGINATION
+    // ==========================================
+
+    const custodyTableBody = getElement('custodyTableBody');
+    const custodyPagination = getElement('custodyPagination');
+    const custodyPaginationInfo = getElement('custodyPaginationInfo');
+
+    let custodyCurrentPage = 1;
+
+    const custodyRowsPerPage = 5;
+
+    function renderCustodyPagination() {
+        if (!custodyTableBody || !custodyPagination) return;
+
+        const rows = $$('tr', custodyTableBody)
+            .filter(row => !row.classList.contains('empty-custody-row'));
+
+        const totalRecords = rows.length;
+        const totalPages = Math.ceil(totalRecords / custodyRowsPerPage);
+
+        custodyCurrentPage = Math.min(
+            Math.max(1, custodyCurrentPage),
+            Math.max(1, totalPages)
+        );
+
+        const startIndex = (custodyCurrentPage - 1) * custodyRowsPerPage;
+        const endIndex = Math.min(
+            startIndex + custodyRowsPerPage,
+            totalRecords
+        );
+
+        rows.forEach((row, index) => {
+            row.classList.toggle(
+                'd-none',
+                index < startIndex || index >= endIndex
+            );
+        });
+
+        if (custodyPaginationInfo) {
+            custodyPaginationInfo.textContent = totalRecords === 0
+                ? 'Showing 0 records'
+                : `Showing ${startIndex + 1}–${endIndex} of ${totalRecords} records`;
+        }
+
+        custodyPagination.innerHTML = '';
+
+        if (totalPages <= 1) return;
+
+        function addPageButton(label, page, disabled = false, active = false) {
+            const item = document.createElement('li');
+
+            item.className =
+                `page-item ${disabled ? 'disabled' : ''} ${active ? 'active' : ''}`;
+
+            const button = document.createElement('button');
+
+            button.type = 'button';
+            button.className = 'page-link';
+            button.textContent = label;
+            button.disabled = disabled;
+
+            button.addEventListener('click', function () {
+                custodyCurrentPage = page;
+                renderCustodyPagination();
+            });
+
+            item.appendChild(button);
+            custodyPagination.appendChild(item);
+        }
+
+        addPageButton(
+            'Previous',
+            custodyCurrentPage - 1,
+            custodyCurrentPage === 1
+        );
+
+        for (let page = 1; page <= totalPages; page++) {
+            addPageButton(
+                page,
+                page,
+                false,
+                page === custodyCurrentPage
+            );
+        }
+
+        addPageButton(
+            'Next',
+            custodyCurrentPage + 1,
+            custodyCurrentPage === totalPages
+        );
     }
 
 
@@ -388,7 +620,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // ADD CUSTODY RECORD
     // ==========================================
 
-    const addCustodyForm = document.getElementById('addCustodyForm');
+    const addCustodyForm = getElement('addCustodyForm');
 
     addCustodyForm?.addEventListener('submit', function (event) {
         event.preventDefault();
@@ -402,19 +634,19 @@ document.addEventListener('DOMContentLoaded', function () {
             new FormData(addCustodyForm).entries()
         );
 
-        const tableBody = document.getElementById('custodyTableBody');
+        if (!custodyTableBody) return;
 
-        if (!tableBody) return;
+        const sequences = $$('.custody-id').map(element =>
+            Number(element.dataset.sequence || 0)
+        );
 
-        const existingIds = Array.from(
-            document.querySelectorAll('.custody-id')
-        ).map(element => Number(element.dataset.sequence || 0));
+        const nextSequence = Math.max(0, ...sequences) + 1;
 
-        const nextSequence = Math.max(0, ...existingIds) + 1;
+        const custodyId =
+            `CUS-${String(nextSequence).padStart(4, '0')}`;
 
-        const custodyId = `CUS-${String(nextSequence).padStart(4, '0')}`;
-
-        const receivedDate = formData.date_received || getLocalDateValue();
+        const receivedDate =
+            formData.date_received || getLocalDateValue();
 
         const row = document.createElement('tr');
 
@@ -433,12 +665,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
             <td>${escapeHTML(formData.report_id || '-')}</td>
 
-            <td>${formatCustodyDate(receivedDate)}</td>
+            <td>${formatDate(receivedDate)}</td>
 
             <td>${escapeHTML(formData.storage_location)}</td>
 
             <td>
-                <span class="badge bg-success-subtle text-success custody-row-status">
+                <span class="badge ${getCustodyStatusClass('Available')} custody-row-status">
                     Available
                 </span>
             </td>
@@ -454,7 +686,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     data-item-name="${escapeHTML(formData.item_name)}"
                     data-category="${escapeHTML(formData.category)}"
                     data-description="${escapeHTML(formData.description)}"
-                    data-date-received="${receivedDate}"
+                    data-date-received="${escapeHTML(receivedDate)}"
                     data-received-by="${escapeHTML(formData.received_by)}"
                     data-storage-location="${escapeHTML(formData.storage_location)}"
                     data-status="Available"
@@ -470,9 +702,9 @@ document.addEventListener('DOMContentLoaded', function () {
             </td>
         `;
 
-        tableBody.prepend(row);
+        custodyTableBody.prepend(row);
 
-        const viewButton = row.querySelector('.view-custody-btn');
+        const viewButton = $('.view-custody-btn', row);
 
         addCustodyHistory(
             viewButton,
@@ -483,26 +715,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
         updateCustodyCount();
 
-        const modalElement = document.getElementById('addCustodyModal');
-        const modalInstance = bootstrap.Modal.getInstance(modalElement);
+        custodyCurrentPage = 1;
+        renderCustodyPagination();
 
-        modalInstance?.hide();
+        hideModal(getElement('addCustodyModal'));
 
         addCustodyForm.reset();
 
-        const dateField = document.getElementById('custodyDateReceived');
-
-        if (dateField) {
-            dateField.value = getLocalDateValue();
-        }
+        setValue('custodyDateReceived', getLocalDateValue());
     });
-
-
-    // ==========================================
-    // ACTIVE CUSTODY RECORD
-    // ==========================================
-
-    let activeCustodyButton = null;
 
 
     // ==========================================
@@ -524,79 +745,56 @@ document.addEventListener('DOMContentLoaded', function () {
             detailCustodyCategory: data.category,
             detailCustodyDescription: data.description,
             detailCustodyReportId: data.reportId,
-            detailCustodyDateReceived: formatCustodyDate(data.dateReceived),
+            detailCustodyDateReceived: formatDate(data.dateReceived),
             detailCustodyReceivedBy: data.receivedBy,
             detailCustodyLocation: data.storageLocation
         };
 
         Object.entries(fields).forEach(([id, value]) => {
-            const element = document.getElementById(id);
-
-            if (element) {
-                element.textContent = value || '-';
-            }
+            setText(id, value);
         });
 
-        const statusBadge = document.getElementById('detailCustodyStatus');
+        updateCustodyStatusBadge(
+            getElement('detailCustodyStatus'),
+            data.status || 'Available'
+        );
 
-        updateCustodyStatusBadge(statusBadge, data.status || 'Available');
+        const isClaimed = data.status === 'Claimed';
 
-        const claimInformation = document.getElementById('custodyClaimInformation');
+        getElement('custodyClaimInformation')
+            ?.classList.toggle('d-none', !isClaimed);
 
-        const printButton = document.getElementById('printCustodyReceiptBtn');
+        getElement('printCustodyReceiptBtn')
+            ?.classList.toggle('d-none', !isClaimed);
 
-        if (data.status === 'Claimed') {
-            claimInformation?.classList.remove('d-none');
-            printButton?.classList.remove('d-none');
-        } else {
-            claimInformation?.classList.add('d-none');
-            printButton?.classList.add('d-none');
-        }
+        setText('detailCustodyClaimedBy', data.claimedBy);
+        setText('detailCustodyClaimantStudentId', data.claimantStudentId);
+        setText('detailCustodyDateClaimed', formatDate(data.dateClaimed));
+        setText('detailCustodyReleaseRemarks', data.releaseRemarks);
 
-        const claimFields = {
-            detailCustodyClaimedBy: data.claimedBy,
-            detailCustodyClaimantStudentId: data.claimantStudentId,
-            detailCustodyDateClaimed: formatCustodyDate(data.dateClaimed),
-            detailCustodyReleaseRemarks: data.releaseRemarks
-        };
+        setValue('custodyClaimantName', data.claimedBy);
+        setValue('custodyClaimantStudentId', data.claimantStudentId);
+        setValue('custodyDateClaimed', data.dateClaimed || getLocalDateValue());
+        setValue('custodyReleaseRemarks', data.releaseRemarks);
 
-        Object.entries(claimFields).forEach(([id, value]) => {
-            const element = document.getElementById(id);
+        setValue('editCustodyStatus', data.status || 'Available');
 
-            if (element) {
-                element.textContent = value || '-';
-            }
-        });
+        getElement('editCustodyStatus')?.classList.add('d-none');
+        getElement('custodyClaimForm')?.classList.add('d-none');
 
-        const claimForm = document.getElementById('custodyClaimForm');
-
-        claimForm?.classList.add('d-none');
-
-        const claimName = document.getElementById('custodyClaimantName');
-        const claimStudentId = document.getElementById('custodyClaimantStudentId');
-        const claimDate = document.getElementById('custodyDateClaimed');
-        const claimRemarks = document.getElementById('custodyReleaseRemarks');
-
-        if (claimName) claimName.value = data.claimedBy || '';
-        if (claimStudentId) claimStudentId.value = data.claimantStudentId || '';
-        if (claimDate) claimDate.value = data.dateClaimed || getLocalDateValue();
-        if (claimRemarks) claimRemarks.value = data.releaseRemarks || '';
-
-        const statusSelect = document.getElementById('editCustodyStatus');
-
-        if (statusSelect) {
-            statusSelect.value = data.status || 'Available';
-            statusSelect.classList.add('d-none');
-        }
-
-        const statusButton = document.getElementById('updateCustodyStatusBtn');
+        const statusButton = getElement('updateCustodyStatusBtn');
 
         if (statusButton) {
+            statusButton.classList.remove('d-none');
+
             statusButton.innerHTML = `
                 <i class="bi bi-arrow-repeat me-1"></i>
                 Update Status
             `;
         }
+
+        getElement('confirmCustodyClaimBtn')
+            ?.classList.add('d-none');
 
         setCustodyEditMode(false);
 
@@ -609,38 +807,35 @@ document.addEventListener('DOMContentLoaded', function () {
     // ==========================================
 
     function setCustodyEditMode(isEditing) {
-        document.querySelectorAll('#custodyDetailsModal .custody-view-value')
+        $$('#custodyDetailsModal .custody-view-value')
             .forEach(element => {
                 element.classList.toggle('d-none', isEditing);
             });
 
-        document.querySelectorAll('#custodyDetailsModal .custody-edit-field')
+        $$('#custodyDetailsModal .custody-edit-field')
             .forEach(element => {
                 element.classList.toggle('d-none', !isEditing);
             });
 
-        document.getElementById('editCustodyStatus')
-            ?.classList.add('d-none');
+        getElement('editCustodyStatus')?.classList.add('d-none');
+        getElement('custodyClaimForm')?.classList.add('d-none');
 
-        document.getElementById('custodyClaimForm')
-            ?.classList.add('d-none');
-
-        document.getElementById('editCustodyFromDetailsBtn')
+        getElement('editCustodyFromDetailsBtn')
             ?.classList.toggle('d-none', isEditing);
 
-        document.getElementById('saveCustodyChangesBtn')
+        getElement('saveCustodyChangesBtn')
             ?.classList.toggle('d-none', !isEditing);
 
-        document.getElementById('cancelCustodyEditBtn')
+        getElement('cancelCustodyEditBtn')
             ?.classList.toggle('d-none', !isEditing);
 
-        document.getElementById('closeCustodyDetailsBtn')
+        getElement('closeCustodyDetailsBtn')
             ?.classList.toggle('d-none', isEditing);
 
-        document.getElementById('updateCustodyStatusBtn')
+        getElement('updateCustodyStatusBtn')
             ?.classList.toggle('d-none', isEditing);
 
-        document.getElementById('confirmCustodyClaimBtn')
+        getElement('confirmCustodyClaimBtn')
             ?.classList.add('d-none');
     }
 
@@ -656,18 +851,11 @@ document.addEventListener('DOMContentLoaded', function () {
         };
 
         Object.entries(fields).forEach(([id, value]) => {
-            const element = document.getElementById(id);
-
-            if (element) {
-                element.value = value || '';
-            }
+            setValue(id, value);
         });
     }
 
-
-    // EDIT BUTTON
-
-    document.getElementById('editCustodyFromDetailsBtn')
+    getElement('editCustodyFromDetailsBtn')
         ?.addEventListener('click', function () {
 
             if (!activeCustodyButton) return;
@@ -677,10 +865,7 @@ document.addEventListener('DOMContentLoaded', function () {
             setCustodyEditMode(true);
         });
 
-
-    // CANCEL EDIT
-
-    document.getElementById('cancelCustodyEditBtn')
+    getElement('cancelCustodyEditBtn')
         ?.addEventListener('click', function () {
 
             if (!activeCustodyButton) return;
@@ -691,22 +876,30 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
 
-    // SAVE EDIT
+    // ==========================================
+    // SAVE CUSTODY CHANGES
+    // ==========================================
 
-    document.getElementById('saveCustodyChangesBtn')
+    getElement('saveCustodyChangesBtn')
         ?.addEventListener('click', function () {
 
             if (!activeCustodyButton) return;
 
-            const updatedData = {
-                itemName: document.getElementById('editCustodyItemName')?.value.trim(),
-                category: document.getElementById('editCustodyCategory')?.value,
-                description: document.getElementById('editCustodyDescription')?.value.trim(),
-                reportId: document.getElementById('editCustodyReportId')?.value.trim(),
-                dateReceived: document.getElementById('editCustodyDateReceived')?.value,
-                receivedBy: document.getElementById('editCustodyReceivedBy')?.value.trim(),
-                storageLocation: document.getElementById('editCustodyLocation')?.value.trim()
+            const fields = {
+                itemName: getElement('editCustodyItemName'),
+                category: getElement('editCustodyCategory'),
+                description: getElement('editCustodyDescription'),
+                reportId: getElement('editCustodyReportId'),
+                dateReceived: getElement('editCustodyDateReceived'),
+                receivedBy: getElement('editCustodyReceivedBy'),
+                storageLocation: getElement('editCustodyLocation')
             };
+
+            const updatedData = {};
+
+            Object.entries(fields).forEach(([key, element]) => {
+                updatedData[key] = element?.value.trim() || '';
+            });
 
             if (
                 !updatedData.itemName ||
@@ -726,10 +919,9 @@ document.addEventListener('DOMContentLoaded', function () {
             });
 
             const row = button.closest('tr');
+            const cells = row?.querySelectorAll('td');
 
-            if (row) {
-                const cells = row.querySelectorAll('td');
-
+            if (cells) {
                 if (cells[1]) {
                     cells[1].innerHTML = `
                         <div class="fw-semibold">${escapeHTML(updatedData.itemName)}</div>
@@ -737,35 +929,23 @@ document.addEventListener('DOMContentLoaded', function () {
                     `;
                 }
 
-                if (cells[2]) {
-                    cells[2].textContent = updatedData.reportId || '-';
-                }
-
-                if (cells[3]) {
-                    cells[3].textContent = formatCustodyDate(updatedData.dateReceived);
-                }
-
-                if (cells[4]) {
-                    cells[4].textContent = updatedData.storageLocation;
-                }
+                if (cells[2]) cells[2].textContent = updatedData.reportId || '-';
+                if (cells[3]) cells[3].textContent = formatDate(updatedData.dateReceived);
+                if (cells[4]) cells[4].textContent = updatedData.storageLocation;
             }
 
-            const detailFields = {
+            const details = {
                 detailCustodyItem: updatedData.itemName,
                 detailCustodyCategory: updatedData.category,
                 detailCustodyDescription: updatedData.description,
                 detailCustodyReportId: updatedData.reportId,
-                detailCustodyDateReceived: formatCustodyDate(updatedData.dateReceived),
+                detailCustodyDateReceived: formatDate(updatedData.dateReceived),
                 detailCustodyReceivedBy: updatedData.receivedBy,
                 detailCustodyLocation: updatedData.storageLocation
             };
 
-            Object.entries(detailFields).forEach(([id, value]) => {
-                const element = document.getElementById(id);
-
-                if (element) {
-                    element.textContent = value || '-';
-                }
+            Object.entries(details).forEach(([id, value]) => {
+                setText(id, value);
             });
 
             addCustodyHistory(
@@ -783,17 +963,19 @@ document.addEventListener('DOMContentLoaded', function () {
     // UPDATE CUSTODY STATUS
     // ==========================================
 
-    document.getElementById('updateCustodyStatusBtn')
+    getElement('updateCustodyStatusBtn')
         ?.addEventListener('click', function () {
 
             if (!activeCustodyButton) return;
 
-            const statusSelect = document.getElementById('editCustodyStatus');
+            const statusSelect = getElement('editCustodyStatus');
 
             if (!statusSelect) return;
 
             if (statusSelect.classList.contains('d-none')) {
-                statusSelect.value = activeCustodyButton.dataset.status || 'Available';
+                statusSelect.value =
+                    activeCustodyButton.dataset.status || 'Available';
+
                 statusSelect.classList.remove('d-none');
 
                 this.innerHTML = `
@@ -822,91 +1004,101 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
-            activeCustodyButton.dataset.status = newStatus;
+            const button = activeCustodyButton;
 
-            const row = activeCustodyButton.closest('tr');
-            const rowBadge = row?.querySelector('.custody-row-status');
+            button.dataset.status = newStatus;
 
             updateCustodyStatusBadge(
-                document.getElementById('detailCustodyStatus'),
+                getElement('detailCustodyStatus'),
                 newStatus
             );
 
-            updateCustodyStatusBadge(rowBadge, newStatus);
-
-            updateCustodyStatusCounts(oldStatus, newStatus);
+            updateCustodyStatusBadge(
+                button.closest('tr')?.querySelector('.custody-row-status'),
+                newStatus
+            );
 
             addCustodyHistory(
-                activeCustodyButton,
+                button,
                 'status',
                 'Custody Status Updated',
                 `Status changed from ${oldStatus} to ${newStatus}.`
             );
 
-            const claimInformation = document.getElementById('custodyClaimInformation');
-            const claimForm = document.getElementById('custodyClaimForm');
-            const printButton = document.getElementById('printCustodyReceiptBtn');
+            const claimInformation = getElement('custodyClaimInformation');
+            const claimForm = getElement('custodyClaimForm');
+            const printButton = getElement('printCustodyReceiptBtn');
+            const confirmButton = getElement('confirmCustodyClaimBtn');
+
+            statusSelect.classList.add('d-none');
 
             if (newStatus === 'Claimed') {
                 claimForm?.classList.remove('d-none');
 
-                document.getElementById('custodyDateClaimed').value =
-                    activeCustodyButton.dataset.dateClaimed || getLocalDateValue();
+                setValue(
+                    'custodyDateClaimed',
+                    button.dataset.dateClaimed || getLocalDateValue()
+                );
 
                 this.classList.add('d-none');
+                confirmButton?.classList.remove('d-none');
 
-                document.getElementById('confirmCustodyClaimBtn')
-                    ?.classList.remove('d-none');
-
-                statusSelect.classList.add('d-none');
-
-                printButton?.classList.remove('d-none');
-
-            } else {
-                claimInformation?.classList.add('d-none');
-                claimForm?.classList.add('d-none');
                 printButton?.classList.add('d-none');
 
-                if (newStatus === 'Available') {
-                    activeCustodyButton.dataset.claimedBy = '';
-                    activeCustodyButton.dataset.claimantStudentId = '';
-                    activeCustodyButton.dataset.dateClaimed = '';
-                    activeCustodyButton.dataset.releaseRemarks = '';
+                claimInformation?.classList.add('d-none');
 
-                    document.getElementById('custodyClaimantName').value = '';
-                    document.getElementById('custodyClaimantStudentId').value = '';
-                    document.getElementById('custodyDateClaimed').value = getLocalDateValue();
-                    document.getElementById('custodyReleaseRemarks').value = '';
-                }
-
-                statusSelect.classList.add('d-none');
-
-                this.classList.remove('d-none');
-
-                this.innerHTML = `
-                    <i class="bi bi-arrow-repeat me-1"></i>
-                    Update Status
-                `;
-
-                document.getElementById('confirmCustodyClaimBtn')
-                    ?.classList.add('d-none');
+                return;
             }
+
+            claimInformation?.classList.add('d-none');
+            claimForm?.classList.add('d-none');
+            printButton?.classList.add('d-none');
+
+            if (newStatus === 'Available') {
+                button.dataset.claimedBy = '';
+                button.dataset.claimantStudentId = '';
+                button.dataset.dateClaimed = '';
+                button.dataset.releaseRemarks = '';
+
+                setValue('custodyClaimantName', '');
+                setValue('custodyClaimantStudentId', '');
+                setValue('custodyDateClaimed', getLocalDateValue());
+                setValue('custodyReleaseRemarks', '');
+            }
+
+            this.classList.remove('d-none');
+
+            this.innerHTML = `
+                <i class="bi bi-arrow-repeat me-1"></i>
+                Update Status
+            `;
+
+            confirmButton?.classList.add('d-none');
+
+            updateCustodyCount();
         });
 
 
     // ==========================================
-    // CONFIRM ITEM CLAIM / RELEASE
+    // CONFIRM ITEM CLAIM
     // ==========================================
 
-    document.getElementById('confirmCustodyClaimBtn')
+    getElement('confirmCustodyClaimBtn')
         ?.addEventListener('click', function () {
 
             if (!activeCustodyButton) return;
 
-            const claimantName = document.getElementById('custodyClaimantName')?.value.trim();
-            const claimantStudentId = document.getElementById('custodyClaimantStudentId')?.value.trim();
-            const dateClaimed = document.getElementById('custodyDateClaimed')?.value;
-            const releaseRemarks = document.getElementById('custodyReleaseRemarks')?.value.trim();
+            const claimantName =
+                getElement('custodyClaimantName')?.value.trim() || '';
+
+            const claimantStudentId =
+                getElement('custodyClaimantStudentId')?.value.trim() || '';
+
+            const dateClaimed =
+                getElement('custodyDateClaimed')?.value || '';
+
+            const releaseRemarks =
+                getElement('custodyReleaseRemarks')?.value.trim() || '';
 
             if (!claimantName || !claimantStudentId || !dateClaimed) {
                 alert('Please complete the claimant name, student ID, and release date.');
@@ -926,43 +1118,41 @@ document.addEventListener('DOMContentLoaded', function () {
             button.dataset.releaseRemarks = releaseRemarks;
 
             updateCustodyStatusBadge(
-                document.getElementById('detailCustodyStatus'),
+                getElement('detailCustodyStatus'),
                 'Claimed'
             );
-
-            const row = button.closest('tr');
 
             updateCustodyStatusBadge(
-                row?.querySelector('.custody-row-status'),
+                button.closest('tr')?.querySelector('.custody-row-status'),
                 'Claimed'
             );
 
-            document.getElementById('detailCustodyClaimedBy').textContent = claimantName;
-            document.getElementById('detailCustodyClaimantStudentId').textContent = claimantStudentId;
-            document.getElementById('detailCustodyDateClaimed').textContent = formatCustodyDate(dateClaimed);
-            document.getElementById('detailCustodyReleaseRemarks').textContent = releaseRemarks || '-';
+            setText('detailCustodyClaimedBy', claimantName);
+            setText('detailCustodyClaimantStudentId', claimantStudentId);
+            setText('detailCustodyDateClaimed', formatDate(dateClaimed));
+            setText('detailCustodyReleaseRemarks', releaseRemarks);
 
-            document.getElementById('custodyClaimInformation')
+            getElement('custodyClaimInformation')
                 ?.classList.remove('d-none');
 
-            document.getElementById('printCustodyReceiptBtn')
+            getElement('printCustodyReceiptBtn')
                 ?.classList.remove('d-none');
 
-            document.getElementById('custodyClaimForm')
+            getElement('custodyClaimForm')
                 ?.classList.add('d-none');
 
-            document.getElementById('confirmCustodyClaimBtn')
-                ?.classList.add('d-none');
+            this.classList.add('d-none');
 
-            document.getElementById('updateCustodyStatusBtn')
-                ?.classList.remove('d-none');
+            const statusButton = getElement('updateCustodyStatusBtn');
 
-            document.getElementById('updateCustodyStatusBtn').innerHTML = `
-                <i class="bi bi-arrow-repeat me-1"></i>
-                Update Status
-            `;
+            if (statusButton) {
+                statusButton.classList.remove('d-none');
 
-            updateCustodyCount();
+                statusButton.innerHTML = `
+                    <i class="bi bi-arrow-repeat me-1"></i>
+                    Update Status
+                `;
+            }
 
             addCustodyHistory(
                 button,
@@ -970,45 +1160,261 @@ document.addEventListener('DOMContentLoaded', function () {
                 'Item Released to Claimant',
                 `Item released to ${claimantName} (Student ID: ${claimantStudentId}).`
             );
+
+            updateCustodyCount();
         });
 
 
     // ==========================================
-// PRINT CUSTODY RELEASE RECEIPT
-// ==========================================
+    // PRINT CUSTODY RELEASE RECEIPT
+    // ==========================================
 
-document.getElementById('printCustodyReceiptBtn')
-    ?.addEventListener('click', function () {
+    getElement('printCustodyReceiptBtn')
+        ?.addEventListener('click', function () {
 
-        const receiptArea = document.getElementById(
-            'custodyReceiptPrintArea'
-        );
+            const receiptArea = getElement('custodyReceiptPrintArea');
 
-        if (!receiptArea) {
-            alert('Receipt template could not be found.');
-            return;
+            if (!receiptArea) {
+                alert('Receipt template could not be found.');
+                return;
+            }
+
+            window.print();
+        });
+
+
+    // ==========================================
+    // CUSTODY MODAL CLEANUP
+    // ==========================================
+
+    getElement('custodyDetailsModal')
+        ?.addEventListener('hidden.bs.modal', function () {
+
+            activeCustodyButton = null;
+
+            setCustodyEditMode(false);
+        });
+
+
+    // ==========================================
+    // HISTORY & ARCHIVE MANAGEMENT
+    // ==========================================
+
+    const historyArchiveKey = 'iskonek_history_archive';
+
+    const historyArchiveModal = getElement('archiveConfirmationModal');
+    const historyRestoreModal = getElement('restoreConfirmationModal');
+
+    let selectedHistoryRow = null;
+
+    function getArchivedHistory() {
+        try {
+            return JSON.parse(
+                localStorage.getItem(historyArchiveKey) || '[]'
+            );
+        } catch {
+            return [];
         }
+    }
 
-        window.print();
+    function saveArchivedHistory(records) {
+        try {
+            localStorage.setItem(
+                historyArchiveKey,
+                JSON.stringify(records)
+            );
+
+            return true;
+        } catch (error) {
+            console.error('Unable to save archive records:', error);
+            alert('Unable to save the archive record in this browser.');
+
+            return false;
+        }
+    }
+
+    function getHistoryViewButton(row) {
+        return row?.querySelector('[data-report-id]');
+    }
+
+    // OPEN HISTORY ARCHIVE CONFIRMATION
+
+    document.addEventListener('click', function (event) {
+
+        const button = event.target.closest('.archive-history-btn');
+
+        if (!button) return;
+
+        selectedHistoryRow = button.closest('tr');
+
+        showModal(historyArchiveModal);
+    });
+
+    // OPEN HISTORY RESTORE CONFIRMATION
+
+    document.addEventListener('click', function (event) {
+
+        const button = event.target.closest('.restore-history-btn');
+
+        if (!button) return;
+
+        selectedHistoryRow = button.closest('tr');
+
+        showModal(historyRestoreModal);
+    });
+
+    // CONFIRM HISTORY ARCHIVE
+
+    getElement('confirmArchiveRecordBtn')
+        ?.addEventListener('click', function () {
+
+            if (!selectedHistoryRow) return;
+
+            const viewButton = getHistoryViewButton(selectedHistoryRow);
+
+            if (!viewButton) return;
+
+            const data = viewButton.dataset;
+
+            const archivedRecords = getArchivedHistory();
+
+            const alreadyArchived = archivedRecords.some(
+                record => record.reportId === data.reportId
+            );
+
+            if (!alreadyArchived) {
+
+                archivedRecords.push({
+                    reportId: data.reportId,
+                    itemName: data.itemName,
+                    type: data.type,
+                    category: data.category,
+                    location: data.location,
+                    reporter: data.reporter,
+                    dateReported: data.dateReported,
+                    dateHandled: data.dateHandled,
+                    status: data.status,
+                    handledBy: data.handledBy,
+                    remarks: data.remarks,
+                    dateArchived: getLocalDateValue()
+                });
+
+                if (!saveArchivedHistory(archivedRecords)) return;
+            }
+
+            selectedHistoryRow.remove();
+
+            selectedHistoryRow = null;
+
+            hideModal(historyArchiveModal);
+        });
+
+    // CONFIRM HISTORY RESTORE
+
+    getElement('confirmRestoreRecordBtn')
+        ?.addEventListener('click', function () {
+
+            if (!selectedHistoryRow) return;
+
+            const viewButton = getHistoryViewButton(selectedHistoryRow);
+
+            if (!viewButton) return;
+
+            const reportId = viewButton.dataset.reportId;
+
+            const updatedRecords = getArchivedHistory().filter(
+                record => record.reportId !== reportId
+            );
+
+            if (!saveArchivedHistory(updatedRecords)) return;
+
+            selectedHistoryRow.remove();
+
+            selectedHistoryRow = null;
+
+            hideModal(historyRestoreModal);
+        });
+
+    // HISTORY MODAL CLEANUP
+
+    historyArchiveModal?.addEventListener('hidden.bs.modal', function () {
+        selectedHistoryRow = null;
+    });
+
+    historyRestoreModal?.addEventListener('hidden.bs.modal', function () {
+        selectedHistoryRow = null;
     });
 
 
     // ==========================================
-    // INITIALIZE CUSTODY PAGE
+    // HISTORY RECORD DETAILS
+    // ==========================================
+
+    getElement('historyDetailsModal')
+        ?.addEventListener('show.bs.modal', function (event) {
+
+            const button = event.relatedTarget;
+
+            if (!button) return;
+
+            const data = button.dataset;
+
+            const fields = {
+                historyDetailReportId: data.reportId,
+                historyDetailItem: data.itemName,
+                historyDetailCategory: data.category,
+                historyDetailType: data.type,
+                historyDetailLocation: data.location,
+                historyDetailReporter: data.reporter,
+                historyDetailDateReported: data.dateReported,
+                historyDetailDateHandled: data.dateHandled,
+                historyDetailHandledBy: data.handledBy,
+                historyDetailRemarks: data.remarks
+            };
+
+            Object.entries(fields).forEach(([id, value]) => {
+                setText(id, value);
+            });
+
+            const statusElement = getElement('historyDetailStatus');
+
+            if (statusElement) {
+
+                const statusClasses = {
+                    Claimed: 'bg-success-subtle text-success',
+                    Resolved: 'bg-primary-subtle text-primary',
+                    Archived: 'bg-secondary-subtle text-secondary'
+                };
+
+                statusElement.textContent = data.status || '-';
+
+                statusElement.className =
+                    `badge ${statusClasses[data.status] || 'bg-light text-dark'}`;
+            }
+        });
+
+
+    // ==========================================
+    // INITIALIZE PAGE COMPONENTS
     // ==========================================
 
     updateCustodyCount();
+    renderCustodyPagination();
 
-    const initialDateField = document.getElementById('custodyDateReceived');
+    if (getElement('custodyDateReceived')) {
+        const dateField = getElement('custodyDateReceived');
 
-    if (initialDateField && !initialDateField.value) {
-        initialDateField.value = getLocalDateValue();
+        if (!dateField.value) {
+            dateField.value = getLocalDateValue();
+        }
     }
 
-    const initialClaimDate = document.getElementById('custodyDateClaimed');
+    if (getElement('custodyDateClaimed')) {
+        const dateField = getElement('custodyDateClaimed');
 
-    if (initialClaimDate && !initialClaimDate.value) {
-        initialClaimDate.value = getLocalDateValue();
+        if (!dateField.value) {
+            dateField.value = getLocalDateValue();
+        }
     }
 
 });

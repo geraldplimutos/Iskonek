@@ -1,0 +1,16 @@
+<?php
+require_once __DIR__.'/includes/helpers.php';
+$pageTitle='Activity Logs'; $activePage='activity-logs'; $topbarTitle='Activity Logs'; $topbarSubtitle='Review administrative actions and system events.';
+$logs=[
+ ['log_id'=>'LOG-0005','actor'=>'Admin Staff','action'=>'Updated custody record','target'=>'CUS-0001 — Wireless Earbuds','date'=>'2026-12-12 10:42:00','category'=>'Custody'],
+ ['log_id'=>'LOG-0004','actor'=>'Administrator','action'=>'Archived report','target'=>'RPT-0240 — Red Notebook','date'=>'2026-12-12 09:18:00','category'=>'Reports'],
+ ['log_id'=>'LOG-0003','actor'=>'Admin Staff','action'=>'Released item to claimant','target'=>'CUS-0003 — Student ID','date'=>'2026-12-11 15:30:00','category'=>'Custody'],
+ ['log_id'=>'LOG-0002','actor'=>'Administrator','action'=>'Published announcement','target'=>'NTF-001 — Office Schedule','date'=>'2026-12-10 08:15:00','category'=>'Notifications'],
+ ['log_id'=>'LOG-0001','actor'=>'System','action'=>'Administrator signed in','target'=>'Admin Panel','date'=>'2026-12-09 07:58:00','category'=>'Authentication'],
+];
+require __DIR__.'/includes/head.php'; ?>
+<div class="admin-layout"><?php require __DIR__.'/includes/sidebar.php'; ?><div class="admin-main"><?php require __DIR__.'/includes/topbar.php'; ?><main class="admin-content">
+<div class="mb-4"><h2 class="h4 fw-bold mb-1">System Activity Logs</h2><p class="text-muted mb-0">A read-only sample of actions performed in the administration panel.</p></div>
+<div class="card border-0 shadow-sm"><div class="card-body border-bottom"><div class="row g-2"><div class="col-md-6"><input id="activitySearch" class="form-control" placeholder="Search actor, action, target, or log ID..."></div><div class="col-md-3"><select id="activityCategoryFilter" class="form-select"><option value="">All categories</option><option>Reports</option><option>Custody</option><option>Notifications</option><option>Authentication</option></select></div><div class="col-md-3"><button type="button" class="btn btn-outline-secondary w-100" id="clearActivityFilters"><i class="bi bi-arrow-counterclockwise me-1"></i>Clear Filters</button></div></div></div><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Log ID</th><th>Actor</th><th>Action</th><th>Target</th><th>Category</th><th>Date & Time</th></tr></thead><tbody id="activityTableBody"><?php foreach($logs as $log): ?><tr data-activity-row data-category="<?=adminEscape($log['category'])?>"><td class="fw-semibold text-danger"><?=adminEscape($log['log_id'])?></td><td><?=adminEscape($log['actor'])?></td><td><?=adminEscape($log['action'])?></td><td><?=adminEscape($log['target'])?></td><td><span class="badge text-bg-light border"><?=adminEscape($log['category'])?></span></td><td><?=adminDate(substr($log['date'],0,10))?> <small class="text-muted"><?=adminEscape(substr($log['date'],11))?></small></td></tr><?php endforeach; ?></tbody></table></div><div class="card-footer bg-white"><small class="text-muted" id="activityResultCount">Showing <?=count($logs)?> activities</small></div></div>
+<div class="alert alert-info small mt-4 mb-0">Activity log records are sample data. In production, create immutable audit records on the server for security-sensitive actions; do not rely on browser storage.</div>
+</main><?php require __DIR__.'/includes/footer.php'; ?>

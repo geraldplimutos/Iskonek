@@ -1,4 +1,3 @@
-
 <?php
 
 $pageTitle = 'Item Custody Management';
@@ -80,11 +79,13 @@ $custodyRecords = [
     ],
 ];
 
-function custodyEscape($value) {
+function custodyEscape($value)
+{
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
-function getCustodyStatusClass($status) {
+function getCustodyStatusClass($status)
+{
     return match ($status) {
         'Available' => 'bg-success-subtle text-success',
         'Claimed' => 'bg-primary-subtle text-primary',
@@ -171,15 +172,14 @@ require __DIR__ . '/includes/head.php';
                     </p>
                 </div>
 
-<button
-    type="button"
-    class="btn btn-danger px-3"
-    data-bs-toggle="modal"
-    data-bs-target="#addCustodyModal"
->
-    <i class="bi bi-plus-lg me-1"></i>
-    Add Custody Record
-</button>
+                <button
+                    type="button"
+                    class="btn btn-danger px-3"
+                    data-bs-toggle="modal"
+                    data-bs-target="#addCustodyModal">
+                    <i class="bi bi-plus-lg me-1"></i>
+                    Add Custody Record
+                </button>
             </div>
 
             <!-- SUMMARY CARDS -->
@@ -294,8 +294,7 @@ require __DIR__ . '/includes/head.php';
                                     name="search"
                                     class="form-control"
                                     placeholder="Search item, custody ID, report ID..."
-                                    value="<?= custodyEscape($search) ?>"
-                                >
+                                    value="<?= custodyEscape($search) ?>">
                             </div>
                         </div>
 
@@ -324,8 +323,7 @@ require __DIR__ . '/includes/head.php';
                                 ?>
                                     <option
                                         value="<?= custodyEscape($category) ?>"
-                                        <?= $categoryFilter === $category ? 'selected' : '' ?>
-                                    >
+                                        <?= $categoryFilter === $category ? 'selected' : '' ?>>
                                         <?= custodyEscape($category) ?>
                                     </option>
                                 <?php endforeach; ?>
@@ -379,67 +377,65 @@ require __DIR__ . '/includes/head.php';
 
                                 <?php foreach ($filteredRecords as $record): ?>
 
-                                    
-<tr>
-    <td class="ps-4">
-        <span
-            class="fw-semibold text-danger custody-id"
-            data-sequence="<?= (int) substr($record['custody_id'], 4) ?>"
-        >
-            <?= custodyEscape($record['custody_id']) ?>
-        </span>
-    </td>
 
-    <td>
-        <div class="fw-semibold">
-            <?= custodyEscape($record['item_name']) ?>
-        </div>
-        <small class="text-muted">
-            <?= custodyEscape($record['category']) ?>
-        </small>
-    </td>
+                                    <tr>
+                                        <td class="ps-4">
+                                            <span
+                                                class="fw-semibold text-danger custody-id"
+                                                data-sequence="<?= (int) substr($record['custody_id'], 4) ?>">
+                                                <?= custodyEscape($record['custody_id']) ?>
+                                            </span>
+                                        </td>
 
-    <td class="text-muted small">
-        <?= custodyEscape($record['report_id'] ?: '—') ?>
-    </td>
+                                        <td>
+                                            <div class="fw-semibold">
+                                                <?= custodyEscape($record['item_name']) ?>
+                                            </div>
+                                            <small class="text-muted">
+                                                <?= custodyEscape($record['category']) ?>
+                                            </small>
+                                        </td>
 
-    <td>
-        <?= date('M d, Y', strtotime($record['date_received'])) ?>
-    </td>
+                                        <td class="text-muted small">
+                                            <?= custodyEscape($record['report_id'] ?: '—') ?>
+                                        </td>
 
-    <td class="small">
-        <?= custodyEscape($record['storage_location']) ?>
-    </td>
+                                        <td>
+                                            <?= date('M d, Y', strtotime($record['date_received'])) ?>
+                                        </td>
 
-    <td>
-        <span class="badge rounded-pill <?= getCustodyStatusClass($record['status']) ?>">
-            <?= custodyEscape($record['status']) ?>
-        </span>
-    </td>
+                                        <td class="small">
+                                            <?= custodyEscape($record['storage_location']) ?>
+                                        </td>
 
-    <td class="text-center pe-4">
-        <button
-            type="button"
-            class="btn btn-sm btn-outline-secondary view-custody-btn"
-            data-custody-id="<?= custodyEscape($record['custody_id']) ?>"
-            data-report-id="<?= custodyEscape($record['report_id']) ?>"
-            data-item-name="<?= custodyEscape($record['item_name']) ?>"
-            data-category="<?= custodyEscape($record['category']) ?>"
-            data-description="<?= custodyEscape($record['description']) ?>"
-            data-date-received="<?= custodyEscape($record['date_received']) ?>"
-            data-received-by="<?= custodyEscape($record['received_by']) ?>"
-            data-storage-location="<?= custodyEscape($record['storage_location']) ?>"
-            data-status="<?= custodyEscape($record['status']) ?>"
-            data-claimed-by="<?= custodyEscape($record['claimed_by']) ?>"
-            data-date-claimed="<?= custodyEscape($record['date_claimed']) ?>"
-            data-bs-toggle="modal"
-            data-bs-target="#custodyDetailsModal"
-            title="View Details"
-        >
-            <i class="bi bi-eye"></i>
-        </button>
-    </td>
-</tr>
+                                        <td>
+                                            <span class="badge rounded-pill <?= getCustodyStatusClass($record['status']) ?>">
+                                                <?= custodyEscape($record['status']) ?>
+                                            </span>
+                                        </td>
+
+                                        <td class="text-center pe-4">
+                                            <button
+                                                type="button"
+                                                class="btn btn-sm btn-outline-secondary view-custody-btn"
+                                                data-custody-id="<?= custodyEscape($record['custody_id']) ?>"
+                                                data-report-id="<?= custodyEscape($record['report_id']) ?>"
+                                                data-item-name="<?= custodyEscape($record['item_name']) ?>"
+                                                data-category="<?= custodyEscape($record['category']) ?>"
+                                                data-description="<?= custodyEscape($record['description']) ?>"
+                                                data-date-received="<?= custodyEscape($record['date_received']) ?>"
+                                                data-received-by="<?= custodyEscape($record['received_by']) ?>"
+                                                data-storage-location="<?= custodyEscape($record['storage_location']) ?>"
+                                                data-status="<?= custodyEscape($record['status']) ?>"
+                                                data-claimed-by="<?= custodyEscape($record['claimed_by']) ?>"
+                                                data-date-claimed="<?= custodyEscape($record['date_claimed']) ?>"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#custodyDetailsModal"
+                                                title="View Details">
+                                                <i class="bi bi-eye"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
 
 
                                 <?php endforeach; ?>
@@ -452,6 +448,21 @@ require __DIR__ . '/includes/head.php';
 
                 </div>
 
+<!-- CUSTODY TABLE PAGINATION -->
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-3 mt-3">
+
+    <small class="text-muted" id="custodyPaginationInfo">
+        Showing 0–0 of 0 records
+    </small>
+
+    <nav aria-label="Custody records pagination">
+        <ul class="pagination pagination-sm mb-0" id="custodyPagination">
+        </ul>
+    </nav>
+
+</div>
+
+
                 <div class="card-footer bg-white border-0 px-3 px-md-4 py-3">
                     <small class="text-muted">
                         Showing <?= count($filteredRecords) ?> of <?= $totalItems ?> custody records
@@ -462,11 +473,8 @@ require __DIR__ . '/includes/head.php';
 
         </main>
 
-<?php require __DIR__ . '/components/add-custody-modal.php'; ?>
-<?php require __DIR__ . '/components/custody-details-modal.php'; ?>
-<?php require __DIR__ . '/components/custody-release-receipt.php'; ?>
+        <?php require __DIR__ . '/components/add-custody-modal.php'; ?>
+        <?php require __DIR__ . '/components/custody-details-modal.php'; ?>
+        <?php require __DIR__ . '/components/custody-release-receipt.php'; ?>
 
-<?php require __DIR__ . '/includes/footer.php'; ?>
-
-    </div>
-</div>
+        <?php require __DIR__ . '/includes/footer.php'; ?>

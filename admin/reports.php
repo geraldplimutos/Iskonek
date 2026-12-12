@@ -1,3 +1,4 @@
+
 <?php
 
 $pageTitle = 'Report Management';
@@ -6,10 +7,10 @@ $activePage = 'reports';
 $topbarTitle = 'Report Management';
 $topbarSubtitle = 'Monitor, update, and manage all Lost and Found reports.';
 
-// --------------------------------------------------
+// ==========================================
 // SAMPLE REPORT DATA
-// This array will eventually be replaced with MySQL.
-// --------------------------------------------------
+// Future database table: reports
+// ==========================================
 
 $reports = [
     [
@@ -21,7 +22,6 @@ $reports = [
         'date' => '2026-12-12',
         'reporter' => 'Juan Dela Cruz',
         'status' => 'Active',
-
         'description' => 'A black leather wallet containing a student ID and several cards.',
         'contact' => 'juan@example.com',
         'image' => ''
@@ -35,9 +35,8 @@ $reports = [
         'date' => '2026-12-11',
         'reporter' => 'Maria Santos',
         'status' => 'In Custody',
-        // Additional report information
-        'description' => 'A black leather wallet containing a student ID and several cards.',
-        'contact' => 'juan@example.com',
+        'description' => 'A pair of white wireless earbuds found inside the library.',
+        'contact' => 'maria@example.com',
         'image' => ''
     ],
     [
@@ -49,9 +48,8 @@ $reports = [
         'date' => '2026-12-10',
         'reporter' => 'Pedro Reyes',
         'status' => 'Resolved',
-        // Additional report information
-        'description' => 'A black leather wallet containing a student ID and several cards.',
-        'contact' => 'juan@example.com',
+        'description' => 'A blue reusable water bottle.',
+        'contact' => 'pedro@example.com',
         'image' => ''
     ],
     [
@@ -63,8 +61,8 @@ $reports = [
         'date' => '2026-12-09',
         'reporter' => 'Ana Garcia',
         'status' => 'Active',
-                'description' => 'A black leather wallet containing a student ID and several cards.',
-        'contact' => 'juan@example.com',
+        'description' => 'A student identification card found near the cafeteria.',
+        'contact' => 'ana@example.com',
         'image' => ''
     ],
     [
@@ -76,8 +74,8 @@ $reports = [
         'date' => '2026-12-08',
         'reporter' => 'Mark Villanueva',
         'status' => 'Archived',
-                'description' => 'A black leather wallet containing a student ID and several cards.',
-        'contact' => 'juan@example.com',
+        'description' => 'A silver wristwatch.',
+        'contact' => 'mark@example.com',
         'image' => ''
     ],
     [
@@ -89,8 +87,8 @@ $reports = [
         'date' => '2026-12-07',
         'reporter' => 'Angela Cruz',
         'status' => 'In Custody',
-                'description' => 'A black leather wallet containing a student ID and several cards.',
-        'contact' => 'juan@example.com',
+        'description' => 'A black folding umbrella.',
+        'contact' => 'angela@example.com',
         'image' => ''
     ],
     [
@@ -102,8 +100,8 @@ $reports = [
         'date' => '2026-12-06',
         'reporter' => 'John Mendoza',
         'status' => 'Resolved',
-                'description' => 'A black leather wallet containing a student ID and several cards.',
-        'contact' => 'juan@example.com',
+        'description' => 'A scientific calculator.',
+        'contact' => 'john@example.com',
         'image' => ''
     ],
     [
@@ -115,80 +113,15 @@ $reports = [
         'date' => '2026-12-05',
         'reporter' => 'Carlo Ramos',
         'status' => 'Active',
-                'description' => 'A black leather wallet containing a student ID and several cards.',
-        'contact' => 'juan@example.com',
+        'description' => 'A blue backpack found at the student center.',
+        'contact' => 'carlo@example.com',
         'image' => ''
     ],
 ];
 
-// --------------------------------------------------
-// STATISTICS
-// --------------------------------------------------
-
-$totalReports = count($reports);
-
-$activeReports = count(array_filter(
-    $reports,
-    fn($report) => $report['status'] === 'Active'
-));
-
-$inCustodyReports = count(array_filter(
-    $reports,
-    fn($report) => $report['status'] === 'In Custody'
-));
-
-$resolvedReports = count(array_filter(
-    $reports,
-    fn($report) => $report['status'] === 'Resolved'
-));
-
-$archivedReports = count(array_filter(
-    $reports,
-    fn($report) => $report['status'] === 'Archived'
-));
-
-// --------------------------------------------------
-// SEARCH AND FILTERS
-// --------------------------------------------------
-
-$search = trim($_GET['search'] ?? '');
-$typeFilter = $_GET['type'] ?? 'All';
-$statusFilter = $_GET['status'] ?? 'All';
-
-$filteredReports = array_filter($reports, function ($report) use (
-    $search,
-    $typeFilter,
-    $statusFilter
-) {
-
-    $matchesSearch = true;
-
-    if ($search !== '') {
-        $searchableText = implode(' ', [
-            $report['id'],
-            $report['item'],
-            $report['category'],
-            $report['location'],
-            $report['reporter']
-        ]);
-
-        $matchesSearch = stripos($searchableText, $search) !== false;
-    }
-
-    $matchesType = $typeFilter === 'All'
-        || $report['type'] === $typeFilter;
-
-    $matchesStatus = $statusFilter === 'All'
-        || $report['status'] === $statusFilter;
-
-    return $matchesSearch && $matchesType && $matchesStatus;
-});
-
-$filteredReports = array_values($filteredReports);
-
-// --------------------------------------------------
-// HELPER
-// --------------------------------------------------
+// ==========================================
+// HELPER FUNCTIONS
+// ==========================================
 
 function escapeOutput($value)
 {
@@ -205,6 +138,74 @@ function getStatusClass($status)
         default => ''
     };
 }
+
+// ==========================================
+// STATISTICS
+// ==========================================
+
+$totalReports = count($reports);
+
+$statusCounts = [
+    'Active' => 0,
+    'In Custody' => 0,
+    'Resolved' => 0,
+    'Archived' => 0
+];
+
+foreach ($reports as $report) {
+    if (isset($statusCounts[$report['status']])) {
+        $statusCounts[$report['status']]++;
+    }
+}
+
+$activeReports = $statusCounts['Active'];
+$inCustodyReports = $statusCounts['In Custody'];
+$resolvedReports = $statusCounts['Resolved'];
+$archivedReports = $statusCounts['Archived'];
+
+// ==========================================
+// SEARCH AND FILTERS
+// ==========================================
+
+$search = trim($_GET['search'] ?? '');
+$typeFilter = $_GET['type'] ?? 'All';
+$statusFilter = $_GET['status'] ?? 'All';
+
+$allowedTypes = ['All', 'Lost', 'Found'];
+$allowedStatuses = ['All', 'Active', 'In Custody', 'Resolved', 'Archived'];
+
+if (!in_array($typeFilter, $allowedTypes, true)) {
+    $typeFilter = 'All';
+}
+
+if (!in_array($statusFilter, $allowedStatuses, true)) {
+    $statusFilter = 'All';
+}
+
+$filteredReports = array_values(array_filter(
+    $reports,
+    function ($report) use ($search, $typeFilter, $statusFilter) {
+
+        $searchableText = implode(' ', [
+            $report['id'],
+            $report['item'],
+            $report['category'],
+            $report['location'],
+            $report['reporter']
+        ]);
+
+        $matchesSearch = $search === ''
+            || stripos($searchableText, $search) !== false;
+
+        $matchesType = $typeFilter === 'All'
+            || $report['type'] === $typeFilter;
+
+        $matchesStatus = $statusFilter === 'All'
+            || $report['status'] === $statusFilter;
+
+        return $matchesSearch && $matchesType && $matchesStatus;
+    }
+));
 
 require __DIR__ . '/includes/head.php';
 
@@ -235,7 +236,9 @@ require __DIR__ . '/includes/head.php';
                     <div class="stat-card-top">
                         <div>
                             <span class="stat-label">Total Reports</span>
-                            <h3 class="stat-value"><?= $totalReports ?></h3>
+                            <h3 class="stat-value" id="totalReportsCount">
+                                <?= $totalReports ?>
+                            </h3>
                         </div>
                         <div class="stat-icon stat-icon-maroon">
                             <i class="bi bi-file-earmark-text"></i>
@@ -250,7 +253,9 @@ require __DIR__ . '/includes/head.php';
                     <div class="stat-card-top">
                         <div>
                             <span class="stat-label">Active Reports</span>
-                            <h3 class="stat-value"><?= $activeReports ?></h3>
+                            <h3 class="stat-value" id="activeReportsCount">
+                                <?= $activeReports ?>
+                            </h3>
                         </div>
                         <div class="stat-icon stat-icon-blue">
                             <i class="bi bi-activity"></i>
@@ -265,7 +270,9 @@ require __DIR__ . '/includes/head.php';
                     <div class="stat-card-top">
                         <div>
                             <span class="stat-label">In Custody</span>
-                            <h3 class="stat-value"><?= $inCustodyReports ?></h3>
+                            <h3 class="stat-value" id="inCustodyReportsCount">
+                                <?= $inCustodyReports ?>
+                            </h3>
                         </div>
                         <div class="stat-icon stat-icon-yellow">
                             <i class="bi bi-box-seam"></i>
@@ -280,7 +287,9 @@ require __DIR__ . '/includes/head.php';
                     <div class="stat-card-top">
                         <div>
                             <span class="stat-label">Resolved Reports</span>
-                            <h3 class="stat-value"><?= $resolvedReports ?></h3>
+                            <h3 class="stat-value" id="resolvedReportsCount">
+                                <?= $resolvedReports ?>
+                            </h3>
                         </div>
                         <div class="stat-icon stat-icon-green">
                             <i class="bi bi-check-circle"></i>
@@ -302,7 +311,7 @@ require __DIR__ . '/includes/head.php';
                         <p>Manage submitted Lost and Found reports.</p>
                     </div>
 
-                    <span class="reports-count">
+                    <span class="reports-count" id="reportsCount">
                         <?= count($filteredReports) ?> of <?= $totalReports ?> reports
                     </span>
                 </div>
@@ -312,11 +321,13 @@ require __DIR__ . '/includes/head.php';
 
                     <div class="reports-search">
                         <i class="bi bi-search"></i>
+
                         <input
                             type="search"
                             name="search"
                             placeholder="Search ID, item, location, or reporter..."
-                            value="<?= escapeOutput($search) ?>">
+                            value="<?= escapeOutput($search) ?>"
+                        >
                     </div>
 
                     <div class="reports-filter">
@@ -337,18 +348,14 @@ require __DIR__ . '/includes/head.php';
                             <option value="All" <?= $statusFilter === 'All' ? 'selected' : '' ?>>
                                 All Statuses
                             </option>
-                            <option value="Active" <?= $statusFilter === 'Active' ? 'selected' : '' ?>>
-                                Active
-                            </option>
-                            <option value="In Custody" <?= $statusFilter === 'In Custody' ? 'selected' : '' ?>>
-                                In Custody
-                            </option>
-                            <option value="Resolved" <?= $statusFilter === 'Resolved' ? 'selected' : '' ?>>
-                                Resolved
-                            </option>
-                            <option value="Archived" <?= $statusFilter === 'Archived' ? 'selected' : '' ?>>
-                                Archived
-                            </option>
+                            <?php foreach (array_slice($allowedStatuses, 1) as $status): ?>
+                                <option
+                                    value="<?= escapeOutput($status) ?>"
+                                    <?= $statusFilter === $status ? 'selected' : '' ?>
+                                >
+                                    <?= escapeOutput($status) ?>
+                                </option>
+                            <?php endforeach; ?>
                         </select>
 
                         <button type="submit" class="btn btn-maroon">
@@ -382,12 +389,12 @@ require __DIR__ . '/includes/head.php';
                             </tr>
                         </thead>
 
-                        <tbody>
+                        <tbody id="reportsTableBody">
 
                             <?php if (empty($filteredReports)): ?>
 
-                                <tr>
-                                    <td colspan="7" class="text-center py-5">
+                                <tr class="empty-reports-row">
+                                    <td colspan="8" class="text-center py-5">
                                         <div class="empty-reports">
                                             <i class="bi bi-folder2-open"></i>
                                             <h5>No reports found</h5>
@@ -400,7 +407,7 @@ require __DIR__ . '/includes/head.php';
 
                                 <?php foreach ($filteredReports as $report): ?>
 
-                                    <tr>
+                                    <tr data-report-row="<?= escapeOutput($report['id']) ?>">
 
                                         <td>
                                             <span class="report-id">
@@ -418,7 +425,7 @@ require __DIR__ . '/includes/head.php';
                                         </td>
 
                                         <td>
-                                            <span class="report-type <?= strtolower($report['type']) ?>">
+                                            <span class="report-type <?= strtolower(escapeOutput($report['type'])) ?>">
                                                 <?= escapeOutput($report['type']) ?>
                                             </span>
                                         </td>
@@ -435,98 +442,98 @@ require __DIR__ . '/includes/head.php';
                                             <?= escapeOutput($report['reporter']) ?>
                                         </td>
 
-
                                         <td>
                                             <span class="status-badge <?= getStatusClass($report['status']) ?> report-status-badge">
                                                 <?= escapeOutput($report['status']) ?>
                                             </span>
                                         </td>
 
+                                        <td>
+                                            <div class="d-flex align-items-center gap-1">
 
-  
-<td>
-    <div class="d-flex align-items-center gap-1">
+                                                <!-- VIEW REPORT -->
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-sm btn-light border view-report-btn"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#reportDetailsModal"
+                                                    data-id="<?= escapeOutput($report['id']) ?>"
+                                                    data-item="<?= escapeOutput($report['item']) ?>"
+                                                    data-type="<?= escapeOutput($report['type']) ?>"
+                                                    data-category="<?= escapeOutput($report['category']) ?>"
+                                                    data-location="<?= escapeOutput($report['location']) ?>"
+                                                    data-date="<?= escapeOutput($report['date']) ?>"
+                                                    data-reporter="<?= escapeOutput($report['reporter']) ?>"
+                                                    data-status="<?= escapeOutput($report['status']) ?>"
+                                                    data-description="<?= escapeOutput($report['description']) ?>"
+                                                    data-contact="<?= escapeOutput($report['contact']) ?>"
+                                                    data-image="<?= escapeOutput($report['image']) ?>"
+                                                    title="View Details"
+                                                >
+                                                    <i class="bi bi-eye"></i>
+                                                </button>
 
-        <!-- VIEW REPORT -->
-        <button
-            type="button"
-            class="btn btn-sm btn-light border view-report-btn"
-            data-bs-toggle="modal"
-            data-bs-target="#reportDetailsModal"
-            data-id="<?= escapeOutput($report['id']) ?>"
-            data-item="<?= escapeOutput($report['item']) ?>"
-            data-type="<?= escapeOutput($report['type']) ?>"
-            data-category="<?= escapeOutput($report['category']) ?>"
-            data-location="<?= escapeOutput($report['location']) ?>"
-            data-date="<?= escapeOutput($report['date']) ?>"
-            data-reporter="<?= escapeOutput($report['reporter']) ?>"
-            data-status="<?= escapeOutput($report['status']) ?>"
-            data-description="<?= escapeOutput($report['description']) ?>"
-            data-contact="<?= escapeOutput($report['contact']) ?>"
-            data-image="<?= escapeOutput($report['image']) ?>"
-            title="View Details"
-        >
-            <i class="bi bi-eye"></i>
-        </button>
+                                                <!-- EDIT REPORT -->
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-sm btn-light border edit-report-btn"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#editReportModal"
+                                                    data-id="<?= escapeOutput($report['id']) ?>"
+                                                    data-item="<?= escapeOutput($report['item']) ?>"
+                                                    data-type="<?= escapeOutput($report['type']) ?>"
+                                                    data-category="<?= escapeOutput($report['category']) ?>"
+                                                    data-location="<?= escapeOutput($report['location']) ?>"
+                                                    data-date="<?= escapeOutput($report['date']) ?>"
+                                                    data-reporter="<?= escapeOutput($report['reporter']) ?>"
+                                                    data-status="<?= escapeOutput($report['status']) ?>"
+                                                    data-description="<?= escapeOutput($report['description']) ?>"
+                                                    data-contact="<?= escapeOutput($report['contact']) ?>"
+                                                    data-image="<?= escapeOutput($report['image']) ?>"
+                                                    title="Edit Report"
+                                                >
+                                                    <i class="bi bi-pencil-square"></i>
+                                                </button>
 
-        <!-- EDIT REPORT -->
-        <button
-            type="button"
-            class="btn btn-sm btn-light border edit-report-btn"
-            data-bs-toggle="modal"
-            data-bs-target="#editReportModal"
-            data-id="<?= escapeOutput($report['id']) ?>"
-            data-item="<?= escapeOutput($report['item']) ?>"
-            data-type="<?= escapeOutput($report['type']) ?>"
-            data-category="<?= escapeOutput($report['category']) ?>"
-            data-location="<?= escapeOutput($report['location']) ?>"
-            data-date="<?= escapeOutput($report['date']) ?>"
-            data-reporter="<?= escapeOutput($report['reporter']) ?>"
-            data-status="<?= escapeOutput($report['status']) ?>"
-            data-description="<?= escapeOutput($report['description']) ?>"
-            data-contact="<?= escapeOutput($report['contact']) ?>"
-            data-image="<?= escapeOutput($report['image']) ?>"
-            title="Edit Report"
-        >
-            <i class="bi bi-pencil-square"></i>
-        </button>
+                                                <!-- ARCHIVE / RESTORE -->
+                                                <?php if ($report['status'] === 'Archived'): ?>
 
-        <?php if ($report['status'] === 'Archived'): ?>
-    <button
-        type="button"
-        class="btn btn-sm btn-outline-success archive-report-btn"
-        data-id="<?= escapeOutput($report['id']) ?>"
-        data-status="Archived"
-        title="Restore Report"
-    >
-        <i class="bi bi-arrow-counterclockwise"></i>
-    </button>
-<?php else: ?>
-    <button
-        type="button"
-        class="btn btn-sm btn-outline-secondary archive-report-btn"
-        data-id="<?= escapeOutput($report['id']) ?>"
-        data-status="<?= escapeOutput($report['status']) ?>"
-        title="Archive Report"
-    >
-        <i class="bi bi-archive"></i>
-    </button>
-<?php endif; ?>
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-outline-success restore-report-btn"
+                                                        data-id="<?= escapeOutput($report['id']) ?>"
+                                                        data-item="<?= escapeOutput($report['item']) ?>"
+                                                        title="Restore Report"
+                                                    >
+                                                        <i class="bi bi-arrow-counterclockwise"></i>
+                                                    </button>
 
-<!-- DELETE REPORT -->
-<button
-    type="button"
-    class="btn btn-sm btn-outline-danger delete-report-btn"
-    data-id="<?= escapeOutput($report['id']) ?>"
-    title="Delete Report"
->
-    <i class="bi bi-trash"></i>
-</button>
+                                                <?php else: ?>
 
-    </div>
-</td>
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-outline-secondary archive-report-btn"
+                                                        data-id="<?= escapeOutput($report['id']) ?>"
+                                                        data-item="<?= escapeOutput($report['item']) ?>"
+                                                        title="Archive Report"
+                                                    >
+                                                        <i class="bi bi-archive"></i>
+                                                    </button>
 
+                                                <?php endif; ?>
 
+                                                <!-- DELETE REPORT -->
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-sm btn-outline-danger delete-report-btn"
+                                                    data-id="<?= escapeOutput($report['id']) ?>"
+                                                    title="Delete Report"
+                                                >
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+
+                                            </div>
+                                        </td>
 
                                     </tr>
 
@@ -543,10 +550,10 @@ require __DIR__ . '/includes/head.php';
             </div>
 
         </main>
-<?php require __DIR__ . '/components/report-details-modal.php'; ?>
-<?php require __DIR__ . '/components/edit-report-modal.php'; ?>
 
-<?php require __DIR__ . '/includes/footer.php'; ?>
-    </div>
+        <!-- MODALS -->
+        <?php require __DIR__ . '/components/report-details-modal.php'; ?>
+        <?php require __DIR__ . '/components/edit-report-modal.php'; ?>
+        <?php require __DIR__ . '/components/archive-confirmation-modal.php'; ?>
 
-</div>
+        <?php require __DIR__ . '/includes/footer.php'; ?>
