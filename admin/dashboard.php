@@ -330,9 +330,9 @@ require __DIR__ . '/includes/head.php';
 
                 </div>
 
-                <div class="overview-bar">
-                    <div class="overview-bar-lost" style="width:45.16%"></div>
-                    <div class="overview-bar-found" style="width:54.84%"></div>
+                <div class="overview-bar progress" role="progressbar" aria-label="Lost and found report distribution">
+                    <div class="overview-bar-lost progress-bar" style="width:45.16%" aria-label="Lost reports"></div>
+                    <div class="overview-bar-found progress-bar" style="width:54.84%" aria-label="Found reports"></div>
                 </div>
 
                 <div class="overview-legend">

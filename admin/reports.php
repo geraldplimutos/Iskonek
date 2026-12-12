@@ -491,6 +491,38 @@ require __DIR__ . '/includes/head.php';
             <i class="bi bi-pencil-square"></i>
         </button>
 
+        <?php if ($report['status'] === 'Archived'): ?>
+    <button
+        type="button"
+        class="btn btn-sm btn-outline-success archive-report-btn"
+        data-id="<?= escapeOutput($report['id']) ?>"
+        data-status="Archived"
+        title="Restore Report"
+    >
+        <i class="bi bi-arrow-counterclockwise"></i>
+    </button>
+<?php else: ?>
+    <button
+        type="button"
+        class="btn btn-sm btn-outline-secondary archive-report-btn"
+        data-id="<?= escapeOutput($report['id']) ?>"
+        data-status="<?= escapeOutput($report['status']) ?>"
+        title="Archive Report"
+    >
+        <i class="bi bi-archive"></i>
+    </button>
+<?php endif; ?>
+
+<!-- DELETE REPORT -->
+<button
+    type="button"
+    class="btn btn-sm btn-outline-danger delete-report-btn"
+    data-id="<?= escapeOutput($report['id']) ?>"
+    title="Delete Report"
+>
+    <i class="bi bi-trash"></i>
+</button>
+
     </div>
 </td>
 

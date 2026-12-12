@@ -44,8 +44,7 @@
                     <div class="col-md-4">
 
                         <div
-                            class="bg-light rounded-3 overflow-hidden d-flex align-items-center justify-content-center"
-                            style="height: 180px;"
+                            class="detail-image-container bg-light rounded-3 overflow-hidden d-flex align-items-center justify-content-center"
                             id="detailImageContainer"
                         >
 
@@ -173,8 +172,7 @@
 
                         <p
                             id="detailDescription"
-                            class="text-secondary small mb-0"
-                            style="white-space: pre-line;"
+                            class="text-secondary small mb-0 text-pre-line"
                         >
                             No description provided.
                         </p>

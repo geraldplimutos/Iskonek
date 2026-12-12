@@ -8,12 +8,7 @@ $navigationGroups = [
             'icon' => 'bi-grid-1x2-fill',
             'url' => 'dashboard.php'
         ],
-        [
-            'id' => 'analytics',
-            'label' => 'Analytics',
-            'icon' => 'bi-bar-chart-line',
-            'url' => 'analytics.php'
-        ]
+
     ],
 
     'Item Management' => [
@@ -29,12 +24,7 @@ $navigationGroups = [
             'icon' => 'bi-box-seam',
             'url' => 'item-custody.php'
         ],
-        [
-            'id' => 'claims',
-            'label' => 'Claim Verification',
-            'icon' => 'bi-shield-check',
-            'url' => 'claim-verification.php'
-        ],
+
         [
             'id' => 'history',
             'label' => 'History & Archives',

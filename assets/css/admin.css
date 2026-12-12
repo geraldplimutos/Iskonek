@@ -1125,3 +1125,257 @@ body.admin-body {
     min-height: 0;
 }
 
+.detail-image-container {
+    height: 180px;
+}
+
+.text-pre-line {
+    white-space: pre-line;
+}
+
+
+/* =========================================
+   CUSTODY ACTIVITY HISTORY
+========================================= */
+
+.custody-history-item {
+    position: relative;
+    display: flex;
+    gap: 12px;
+    padding-bottom: 22px;
+}
+
+.custody-history-item:last-child {
+    padding-bottom: 0;
+}
+
+.custody-history-icon {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #f8f9fa;
+    color: #800000;
+    border: 1px solid #e9ecef;
+    z-index: 1;
+}
+
+.custody-history-item:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 16px;
+    top: 34px;
+    bottom: 0;
+    width: 1px;
+    background: #dee2e6;
+}
+
+.custody-history-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.custody-history-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    margin-bottom: 3px;
+}
+
+.custody-history-description {
+    font-size: 0.8rem;
+    color: #6c757d;
+    margin-bottom: 5px;
+    overflow-wrap: anywhere;
+}
+
+.custody-history-meta {
+    font-size: 0.72rem;
+    color: #999;
+}
+
+
+/* ==========================================
+   CUSTODY RELEASE RECEIPT
+========================================== */
+
+.receipt-container {
+    width: 100%;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 40px;
+    background: #fff;
+    color: #212529;
+    font-family: Arial, sans-serif;
+}
+
+.receipt-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+
+.receipt-brand h2 {
+    color: #800000;
+    font-size: 28px;
+    font-weight: 800;
+    margin-bottom: 5px;
+}
+
+.receipt-brand p {
+    font-size: 11px;
+    color: #6c757d;
+    margin-bottom: 3px;
+}
+
+.receipt-label {
+    text-align: right;
+}
+
+.receipt-label span {
+    display: inline-block;
+    color: #800000;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.receipt-label h3 {
+    font-size: 17px;
+    font-weight: 700;
+    margin-top: 5px;
+}
+
+.receipt-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    font-size: 12px;
+    margin: 20px 0;
+}
+
+.receipt-section {
+    margin-top: 25px;
+}
+
+.receipt-section h4,
+.receipt-acknowledgment h4 {
+    font-size: 13px;
+    font-weight: 700;
+    color: #800000;
+    border-bottom: 1px solid #dee2e6;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+}
+
+.receipt-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.receipt-table th,
+.receipt-table td {
+    border: 1px solid #dee2e6;
+    padding: 10px;
+    text-align: left;
+    vertical-align: top;
+}
+
+.receipt-table th {
+    width: 32%;
+    background: #f8f9fa;
+    font-weight: 600;
+}
+
+.receipt-acknowledgment {
+    margin-top: 30px;
+}
+
+.receipt-acknowledgment p {
+    font-size: 12px;
+    line-height: 1.7;
+    text-align: justify;
+}
+
+.receipt-signatures {
+    display: flex;
+    justify-content: space-between;
+    gap: 50px;
+    margin-top: 65px;
+}
+
+.signature-box {
+    flex: 1;
+    text-align: center;
+    font-size: 12px;
+}
+
+.signature-line {
+    border-top: 1px solid #212529;
+    margin-bottom: 8px;
+}
+
+.signature-box strong,
+.signature-box small {
+    display: block;
+}
+
+.signature-box small {
+    color: #6c757d;
+    margin-top: 3px;
+}
+
+.receipt-footer {
+    border-top: 1px solid #dee2e6;
+    text-align: center;
+    margin-top: 45px;
+    padding-top: 15px;
+    font-size: 10px;
+    color: #6c757d;
+}
+
+.receipt-footer strong {
+    color: #800000;
+}
+
+@media print {
+
+    @page {
+        size: A4;
+        margin: 15mm;
+    }
+
+    body * {
+        visibility: hidden !important;
+    }
+
+    #custodyReceiptPrintArea,
+    #custodyReceiptPrintArea * {
+        visibility: visible !important;
+    }
+
+    #custodyReceiptPrintArea {
+        display: block !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+    }
+
+    .receipt-container {
+        max-width: none;
+        padding: 0;
+    }
+
+    .receipt-section,
+    .receipt-acknowledgment,
+    .receipt-signatures {
+        break-inside: avoid;
+    }
+
+}
+
