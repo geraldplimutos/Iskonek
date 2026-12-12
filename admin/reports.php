@@ -62,7 +62,10 @@ $reports = [
         'location' => 'Cafeteria',
         'date' => '2026-12-09',
         'reporter' => 'Ana Garcia',
-        'status' => 'Active'
+        'status' => 'Active',
+                'description' => 'A black leather wallet containing a student ID and several cards.',
+        'contact' => 'juan@example.com',
+        'image' => ''
     ],
     [
         'id' => 'RPT-0244',
@@ -72,7 +75,10 @@ $reports = [
         'location' => 'Engineering Building',
         'date' => '2026-12-08',
         'reporter' => 'Mark Villanueva',
-        'status' => 'Archived'
+        'status' => 'Archived',
+                'description' => 'A black leather wallet containing a student ID and several cards.',
+        'contact' => 'juan@example.com',
+        'image' => ''
     ],
     [
         'id' => 'RPT-0243',
@@ -82,7 +88,10 @@ $reports = [
         'location' => 'Covered Court',
         'date' => '2026-12-07',
         'reporter' => 'Angela Cruz',
-        'status' => 'In Custody'
+        'status' => 'In Custody',
+                'description' => 'A black leather wallet containing a student ID and several cards.',
+        'contact' => 'juan@example.com',
+        'image' => ''
     ],
     [
         'id' => 'RPT-0242',
@@ -92,7 +101,10 @@ $reports = [
         'location' => 'Room 204',
         'date' => '2026-12-06',
         'reporter' => 'John Mendoza',
-        'status' => 'Resolved'
+        'status' => 'Resolved',
+                'description' => 'A black leather wallet containing a student ID and several cards.',
+        'contact' => 'juan@example.com',
+        'image' => ''
     ],
     [
         'id' => 'RPT-0241',
@@ -102,7 +114,10 @@ $reports = [
         'location' => 'Student Center',
         'date' => '2026-12-05',
         'reporter' => 'Carlo Ramos',
-        'status' => 'Active'
+        'status' => 'Active',
+                'description' => 'A black leather wallet containing a student ID and several cards.',
+        'contact' => 'juan@example.com',
+        'image' => ''
     ],
 ];
 
@@ -421,72 +436,64 @@ require __DIR__ . '/includes/head.php';
                                         </td>
 
 
+                                        <td>
+                                            <span class="status-badge <?= getStatusClass($report['status']) ?> report-status-badge">
+                                                <?= escapeOutput($report['status']) ?>
+                                            </span>
+                                        </td>
+
+
+  
 <td>
-    <span class="status-badge <?= getStatusClass($report['status']) ?> report-status-badge">
-        <?= escapeOutput($report['status']) ?>
-    </span>
+    <div class="d-flex align-items-center gap-1">
+
+        <!-- VIEW REPORT -->
+        <button
+            type="button"
+            class="btn btn-sm btn-light border view-report-btn"
+            data-bs-toggle="modal"
+            data-bs-target="#reportDetailsModal"
+            data-id="<?= escapeOutput($report['id']) ?>"
+            data-item="<?= escapeOutput($report['item']) ?>"
+            data-type="<?= escapeOutput($report['type']) ?>"
+            data-category="<?= escapeOutput($report['category']) ?>"
+            data-location="<?= escapeOutput($report['location']) ?>"
+            data-date="<?= escapeOutput($report['date']) ?>"
+            data-reporter="<?= escapeOutput($report['reporter']) ?>"
+            data-status="<?= escapeOutput($report['status']) ?>"
+            data-description="<?= escapeOutput($report['description']) ?>"
+            data-contact="<?= escapeOutput($report['contact']) ?>"
+            data-image="<?= escapeOutput($report['image']) ?>"
+            title="View Details"
+        >
+            <i class="bi bi-eye"></i>
+        </button>
+
+        <!-- EDIT REPORT -->
+        <button
+            type="button"
+            class="btn btn-sm btn-light border edit-report-btn"
+            data-bs-toggle="modal"
+            data-bs-target="#editReportModal"
+            data-id="<?= escapeOutput($report['id']) ?>"
+            data-item="<?= escapeOutput($report['item']) ?>"
+            data-type="<?= escapeOutput($report['type']) ?>"
+            data-category="<?= escapeOutput($report['category']) ?>"
+            data-location="<?= escapeOutput($report['location']) ?>"
+            data-date="<?= escapeOutput($report['date']) ?>"
+            data-reporter="<?= escapeOutput($report['reporter']) ?>"
+            data-status="<?= escapeOutput($report['status']) ?>"
+            data-description="<?= escapeOutput($report['description']) ?>"
+            data-contact="<?= escapeOutput($report['contact']) ?>"
+            data-image="<?= escapeOutput($report['image']) ?>"
+            title="Edit Report"
+        >
+            <i class="bi bi-pencil-square"></i>
+        </button>
+
+    </div>
 </td>
 
-
-                                        <td>
-                                            <div class="d-flex align-items-center gap-1">
-
-                                                <!-- VIEW BUTTON -->
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-light border view-report-btn"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#reportDetailsModal"
-
-                                                    data-id="<?= escapeOutput($report['id']) ?>"
-                                                    data-item="<?= escapeOutput($report['item']) ?>"
-                                                    data-type="<?= escapeOutput($report['type']) ?>"
-                                                    data-category="<?= escapeOutput($report['category']) ?>"
-                                                    data-location="<?= escapeOutput($report['location']) ?>"
-                                                    data-date="<?= escapeOutput($report['date']) ?>"
-                                                    data-reporter="<?= escapeOutput($report['reporter']) ?>"
-                                                    data-status="<?= escapeOutput($report['status']) ?>"
-                                                    data-description="<?= escapeOutput($report['description'] ?? '') ?>"
-                                                    data-contact="<?= escapeOutput($report['contact'] ?? '') ?>"
-                                                    data-image="<?= escapeOutput($report['image'] ?? '') ?>">
-                                                    <i class="bi bi-eye"></i>
-                                                </button>
-
-                                                <!-- EDIT BUTTON -->
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-light border edit-report-btn"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#editReportModal"
-
-                                                    data-id="<?= escapeOutput($report['id']) ?>"
-                                                    data-item="<?= escapeOutput($report['item']) ?>"
-                                                    data-category="<?= escapeOutput($report['category']) ?>"
-                                                    data-location="<?= escapeOutput($report['location']) ?>"
-                                                    data-date="<?= escapeOutput($report['date']) ?>"
-                                                    data-reporter="<?= escapeOutput($report['reporter']) ?>"
-                                                    data-description="<?= escapeOutput($report['description'] ?? '') ?>"
-                                                    data-contact="<?= escapeOutput($report['contact'] ?? '') ?>"
-                                                    data-image="<?= escapeOutput($report['image'] ?? '') ?>">
-                                                    <i class="bi bi-pencil"></i>
-                                                </button>
-
-
-                                                <!-- UPDATE STATUS BUTTON -->
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-light border update-status-btn"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#updateStatusModal"
-                                                    data-id="<?= escapeOutput($report['id']) ?>"
-                                                    data-status="<?= escapeOutput($report['status']) ?>"
-                                                    title="Update Status">
-                                                    <i class="bi bi-arrow-repeat"></i>
-                                                </button>
-
-
-                                            </div>
-                                        </td>
 
 
                                     </tr>
@@ -504,13 +511,10 @@ require __DIR__ . '/includes/head.php';
             </div>
 
         </main>
+<?php require __DIR__ . '/components/report-details-modal.php'; ?>
+<?php require __DIR__ . '/components/edit-report-modal.php'; ?>
 
-
-        <?php require __DIR__ . '/components/report-details-modal.php'; ?>
-        <?php require __DIR__ . '/components/edit-report-modal.php'; ?>
-        <?php require __DIR__ . '/components/update-status-modal.php'; ?>
-        <?php require __DIR__ . '/includes/footer.php'; ?>
-
+<?php require __DIR__ . '/includes/footer.php'; ?>
     </div>
 
 </div>
