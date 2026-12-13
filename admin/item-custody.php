@@ -13,22 +13,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'add_custody') {
         $reportId = adminParseId($_POST['report_id'] ?? '');
 
-        $stmt = $pdo->prepare('SELECT status FROM reports WHERE report_id = ?');
+        $stmt = $pdo->prepare(
+            'SELECT r.item_name, r.description, r.status, c.category_name
+             FROM reports r
+             JOIN categories c ON c.category_id = r.category_id
+             WHERE r.report_id = ?'
+        );
         $stmt->execute([$reportId]);
-        $oldStatus = $stmt->fetchColumn();
+        $report = $stmt->fetch();
 
-        if ($oldStatus !== false) {
+        if ($report) {
             $stmt = $pdo->prepare('INSERT INTO item_custody (report_id, received_by) VALUES (?, ?) RETURNING custody_id');
             $stmt->execute([$reportId, $_SESSION['user_id']]);
             $custodyId = (int) $stmt->fetchColumn();
 
-            if ($oldStatus !== 'In Custody') {
+            if ($report['status'] !== 'In Custody') {
                 $pdo->prepare("UPDATE reports SET status = 'In Custody' WHERE report_id = ?")->execute([$reportId]);
-                adminStatusHistory($pdo, $reportId, $oldStatus, 'In Custody', 'Item placed in custody');
+                adminStatusHistory($pdo, $reportId, $report['status'], 'In Custody', 'Item placed in custody');
             }
 
-            adminLog($pdo, 'Added custody record', 'custody', $custodyId);
-            $_SESSION['success'] = 'Custody record added.';
+            adminLog($pdo, 'Added custody record for ' . $report['item_name'] . ' (' . $report['category_name'] . ')', 'custody', $custodyId);
+            $_SESSION['success'] = 'Custody record added for "' . $report['item_name'] . '".';
         } else {
             $_SESSION['error'] = 'Related report not found. Choose a valid report.';
         }
@@ -74,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $availableReports = $pdo->query(
-    "SELECT r.report_id, r.item_name, r.description, r.report_type, c.category_name
+    "SELECT r.report_id, r.item_name, r.description, r.report_type, r.photo_path, r.location, r.created_at, c.category_name
      FROM reports r
      JOIN categories c ON c.category_id = r.category_id
      WHERE r.status NOT IN ('Resolved', 'Archived')
@@ -84,8 +89,6 @@ $availableReports = $pdo->query(
        )
      ORDER BY r.report_id DESC"
 )->fetchAll();
-
-$categoryOptions = $pdo->query('SELECT category_name FROM categories ORDER BY category_name')->fetchAll(PDO::FETCH_COLUMN);
 
 $custodyRows = $pdo->query(
     "SELECT ic.custody_id, ic.report_id, ic.received_at, ic.is_currently_held, ic.released_at,

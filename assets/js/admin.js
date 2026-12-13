@@ -578,18 +578,24 @@ document.addEventListener('DOMContentLoaded', function () {
     // ==========================================
 
     // The add-custody form posts natively to item-custody.php (action=add_custody).
+    // Picking a report card fills the hidden report_id and enables submission.
 
-    getElement('custodyReportId')?.addEventListener('change', function () {
-        const option = this.selectedOptions[0];
-        if (!option) return;
+    const custodyReportGrid = $('.custody-report-grid');
 
-        const itemName = getElement('custodyItemName');
-        const category = getElement('custodyCategory');
-        const description = getElement('custodyDescription');
+    custodyReportGrid?.addEventListener('click', function (event) {
+        const card = event.target.closest('.custody-report-card');
+        if (!card) return;
 
-        if (itemName) itemName.value = option.dataset.itemName || '';
-        if (category) category.value = option.dataset.category || '';
-        if (description) description.value = option.dataset.description || '';
+        $$('.custody-report-card', custodyReportGrid).forEach(function (item) {
+            item.classList.remove('is-selected');
+        });
+        card.classList.add('is-selected');
+
+        const reportInput = getElement('custodyReportId');
+        if (reportInput) reportInput.value = card.dataset.reportId || '';
+
+        const submitBtn = getElement('addCustodySubmitBtn');
+        if (submitBtn) submitBtn.disabled = false;
     });
 
 

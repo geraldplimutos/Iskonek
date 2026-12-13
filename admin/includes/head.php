@@ -23,7 +23,7 @@ $activePage = $activePage ?? 'dashboard';
           rel="stylesheet">
 
     <!-- Admin Stylesheet -->
-    <link rel="stylesheet" href="../assets/css/admin.css">
+    <link rel="stylesheet" href="../assets/css/admin.css?v=3">
 </head>
 
 <body class="admin-body">
