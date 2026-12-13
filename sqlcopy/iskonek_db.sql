@@ -2,12 +2,12 @@
 -- PostgreSQL database dump
 --
 
-\restrict wb1lGOYLvdQjIgKv1Yq9sA4YNMzAzOGegSShLjlAA8qduB9IfYZHVAEwjyI20WH
+\restrict StwV99kVCx6if77ZdU7UjJUWuWijMdzdC7870j90AeBsKK53Cv9EpXcJ7LIsSCa
 
 -- Dumped from database version 18.6
 -- Dumped by pg_dump version 18.6
 
--- Started on 2026-12-13 20:33:25
+-- Started on 2026-12-13 21:18:58
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -485,6 +485,7 @@ ALTER TABLE ONLY public.users ALTER COLUMN user_id SET DEFAULT nextval('public.u
 -- Data for Name: admin_activity_logs; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
+INSERT INTO public.admin_activity_logs VALUES (5, 2, 'Updated report', 'report', 5, '2026-12-13 21:08:19.914745');
 
 
 --
@@ -554,6 +555,8 @@ INSERT INTO public.category_keywords VALUES (23, 5, 'notebook');
 --
 
 INSERT INTO public.reports VALUES (1, 2, 3, 'Lost', 'Black wallet', 'MARAMING LAMAN YAN PAKIBALIK', '2026-12-01', 'NB 304', 'uploads/item_6b1e80d6417dd.jpg', 'Open', '2026-12-13 19:26:14.272995', '2026-12-13 19:26:14.272995');
+INSERT INTO public.reports VALUES (3, 2, 3, 'Lost', 'Black wallet', 'PLZZ PAKIBALIK', '2026-12-13', 'NB 304', 'uploads/item_6b1e91d42ebf9.jpg', 'Active', '2026-12-13 20:38:44.195371', '2026-12-13 20:38:44.195371');
+INSERT INTO public.reports VALUES (5, 2, 3, 'Lost', 'test', 'AKO YUNG ADMIN -ADMIN', '2020-03-11', 'test', 'bakit iamge url', 'Active', '2026-12-13 20:48:19.523544', '2026-12-13 21:08:19.913092');
 
 
 --
@@ -572,7 +575,7 @@ INSERT INTO public.reports VALUES (1, 2, 3, 'Lost', 'Black wallet', 'MARAMING LA
 
 INSERT INTO public.users VALUES (1, 'FaMO Administrator', 'famo.admin@pup.edu.ph', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Admin', 'Active', '2026-12-13 17:34:36.337096');
 INSERT INTO public.users VALUES (3, 'TEST TEST', 'limutosgerald@gmail.com', '$2y$10$oZ78MRBW4GwcP4463e3.JO5lOBgAC2KH5hv.I3FUJuw7Ob2z7yfRu', 'Student', 'Active', '2026-12-13 18:18:20.126547');
-INSERT INTO public.users VALUES (2, 'Gerald Limutos', 'geraldplimutos@iskolarngbayan.pup.edu.ph', '$2y$10$Tjwy4uKHG35G5ICTefF1Eudz7SrnOSRrwMcm4g9IrzRN5nzef6nna', 'Admin', 'Active', '2026-12-13 17:58:37.517354');
+INSERT INTO public.users VALUES (2, 'Gerald Limutos', 'geraldplimutos@iskolarngbayan.pup.edu.ph', '$2y$10$Tjwy4uKHG35G5ICTefF1Eudz7SrnOSRrwMcm4g9IrzRN5nzef6nna', 'Student', 'Active', '2026-12-13 17:58:37.517354');
 
 
 --
@@ -581,7 +584,7 @@ INSERT INTO public.users VALUES (2, 'Gerald Limutos', 'geraldplimutos@iskolarngb
 -- Name: admin_activity_logs_log_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.admin_activity_logs_log_id_seq', 2, true);
+SELECT pg_catalog.setval('public.admin_activity_logs_log_id_seq', 5, true);
 
 
 --
@@ -608,7 +611,7 @@ SELECT pg_catalog.setval('public.category_keywords_keyword_id_seq', 23, true);
 -- Name: item_custody_custody_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.item_custody_custody_id_seq', 1, true);
+SELECT pg_catalog.setval('public.item_custody_custody_id_seq', 2, true);
 
 
 --
@@ -617,7 +620,7 @@ SELECT pg_catalog.setval('public.item_custody_custody_id_seq', 1, true);
 -- Name: notifications_notification_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.notifications_notification_id_seq', 1, false);
+SELECT pg_catalog.setval('public.notifications_notification_id_seq', 6, true);
 
 
 --
@@ -626,7 +629,7 @@ SELECT pg_catalog.setval('public.notifications_notification_id_seq', 1, false);
 -- Name: reports_report_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.reports_report_id_seq', 2, true);
+SELECT pg_catalog.setval('public.reports_report_id_seq', 5, true);
 
 
 --
@@ -635,7 +638,7 @@ SELECT pg_catalog.setval('public.reports_report_id_seq', 2, true);
 -- Name: status_history_history_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.status_history_history_id_seq', 1, true);
+SELECT pg_catalog.setval('public.status_history_history_id_seq', 5, true);
 
 
 --
@@ -1063,11 +1066,11 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.users TO iskonek_user;
 GRANT SELECT,USAGE ON SEQUENCE public.users_user_id_seq TO iskonek_user;
 
 
--- Completed on 2026-12-13 20:33:25
+-- Completed on 2026-12-13 21:18:59
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict wb1lGOYLvdQjIgKv1Yq9sA4YNMzAzOGegSShLjlAA8qduB9IfYZHVAEwjyI20WH
+\unrestrict StwV99kVCx6if77ZdU7UjJUWuWijMdzdC7870j90AeBsKK53Cv9EpXcJ7LIsSCa
 
