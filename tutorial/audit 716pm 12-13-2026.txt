@@ -1,0 +1,68 @@
+Audit complete — read-only, no files changed. Here's what's in the repo.
+
+## 1. Every existing page and HTML form
+
+### Public / student-facing (project root)
+| File | Purpose | Form(s) |
+|---|---|---|
+| [index.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/index.php) | Landing / home | None (links to `browse.php`, `report.php`) |
+| [browse.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/browse.php) | Item directory / feed | None — filters are bare inputs + JS (`#itemSearch`, `.filter-chip`, `#sortItems`, `#clearFilters`) |
+| [login.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/login.php) | Login shell | hosts [auth-form.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/components/auth-form.php) |
+| [signup.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/signup.php) | Signup shell | hosts [auth-form.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/components/auth-form.php) |
+| [components/auth-form.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/components/auth-form.php) | Shared auth card | `#loginForm` → `auth/login.php`; `#signupForm` → `auth/register.php` |
+| [components/item-card.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/components/item-card.php) | Item card partial | None (`href="#"` + `data-login-required`) |
+| [components/login-required-modal.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/components/login-required-modal.php) | Guest guard modal | None (links to login/signup) |
+
+### Auth backend
+| File | Purpose | Form(s) |
+|---|---|---|
+| [auth/register.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/auth/register.php) | Register processor | None (no UI) |
+| [auth/login.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/auth/login.php) | Login processor | None (no UI) |
+| [auth/logout.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/auth/logout.php) | Session destroy | None |
+| [auth/verify.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/auth/verify.php) | OTP verification page | OTP form → posts to itself |
+
+### Admin panel (`admin/`)
+| File | Purpose | Form(s) |
+|---|---|---|
+| [admin/dashboard.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/admin/dashboard.php) | Overview | None |
+| [admin/reports.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/admin/reports.php) | Report management | GET filter form (`search`, `type`, `status`) + edit/archive modals |
+| [admin/item-custody.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/admin/item-custody.php) | Custody records | GET filter form (`search`, `status`, `category`) + add-custody + claim inputs |
+| [admin/history.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/admin/history.php) | History & archive tabs | GET filter form (`view`, `search`, `category`, `status`, `date_from/to`, `date_field`) |
+| [admin/users.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/admin/users.php) | User management | Search/filter inputs (no `<form>`) + `#userForm` modal |
+| [admin/notifications.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/admin/notifications.php) | Announcements | Filter inputs (no `<form>`) + `#notificationForm` modal |
+| [admin/activity-logs.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/admin/activity-logs.php) | Audit log (read-only) | Filter inputs only (no `<form>`) |
+| [admin/settings.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/admin/settings.php) | System settings | `#adminSettingsForm` (saves to `localStorage`) |
+
+### Modal / partial components
+- Forms: [add-custody-modal.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/admin/components/add-custody-modal.php) (`#addCustodyForm`), [edit-report-modal.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/admin/components/edit-report-modal.php) (`#editReportForm`), [update-status-modal.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/admin/components/update-status-modal.php) (`#updateStatusForm`).
+- [custody-details-modal.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/admin/components/custody-details-modal.php) — inline claim/edit **inputs** (no `<form>` element; JS-driven).
+- No forms: [stat-card.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/admin/components/stat-card.php), [report-details-modal.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/admin/components/report-details-modal.php), [history-details-modal.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/admin/components/history-details-modal.php), [archive-confirmation-modal.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/admin/components/archive-confirmation-modal.php), [custody-release-receipt.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/admin/components/custody-release-receipt.php) (static print template).
+
+## 2. Static vs. PostgreSQL-integrated
+
+**Only these touch the database** (via [config/db.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/config/db.php), `$pdo` → `users` table): `auth/register.php`, `auth/login.php`, `auth/verify.php` (+ session in `auth/logout.php`).
+
+**Everything else is static** — hardcoded PHP arrays or browser-side JS demo state:
+
+| Static page | Hardcoded data source | Intended table (from DB dump) |
+|---|---|---|
+| `index.php` | `$recentItems` | `reports`, `categories` |
+| `browse.php` | `$items` | `reports`, `categories`, `category_keywords` |
+| `admin/dashboard.php` | `$statistics`, `$recentReports`, `$recentActivities` | `reports`, `item_custody`, `admin_activity_logs` |
+| `admin/reports.php` | `$reports` | `reports`, `categories`, `status_history` |
+| `admin/item-custody.php` | `$custodyRecords` | `item_custody`, `reports` |
+| `admin/history.php` | `$historyRecords`, `$archivedRecords` | `status_history`, `reports` |
+| `admin/users.php` | `$users` | `users` |
+| `admin/notifications.php` | `$notifications` | `notifications` |
+| `admin/activity-logs.php` | `$logs` | `admin_activity_logs` |
+| `admin/settings.php` | `localStorage` | none (no settings table) |
+
+**DB tables with zero usage by any page:** `reports`, `categories`, `category_keywords`, `item_custody`, `status_history`, `notifications`, `admin_activity_logs`, and the views `v_users` / `v_categories`. Only `users` is wired (and only through `auth/`).
+
+## Notable gaps found
+- **Missing student pages** — no submit-report page, no personal feed, no claims page. [index.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/index.php#L120) links to `report.php`, which **does not exist**.
+- [auth-form.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/components/auth-form.php#L34) links to `forgot-password.php`, which **does not exist**.
+- [update-status-modal.php](file:///c:/xampp/htdocs/sad-wd-dba-finals/admin/components/update-status-modal.php) is **orphaned** — no page includes it and nothing targets `#updateStatusModal`.
+- Admin `users.php` schema map is loose: its UI uses `student_id` / `Administrator` role values that don't match the real `users` table (`role` is only `Student`/`Admin`, no `student_id` column).
+
+Waiting for your confirmation before I modify anything.

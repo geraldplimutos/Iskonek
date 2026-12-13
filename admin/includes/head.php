@@ -1,5 +1,7 @@
 
 <?php
+require_once __DIR__ . '/auth.php';
+
 $pageTitle = $pageTitle ?? 'Admin Dashboard';
 $activePage = $activePage ?? 'dashboard';
 ?>

@@ -76,18 +76,32 @@ document.addEventListener('DOMContentLoaded', function () {
         return modal;
     }
 
-    function hideModal(element) {
-        if (!element || !window.bootstrap?.Modal) return;
-
-        bootstrap.Modal.getInstance(element)?.hide();
-    }
-
     function parseJSON(value, fallback = []) {
         try {
             return JSON.parse(value || JSON.stringify(fallback));
         } catch {
             return fallback;
         }
+    }
+
+    function submitPost(action, fields = {}) {
+        const form = document.createElement('form');
+
+        form.method = 'post';
+        form.action = window.location.pathname;
+
+        Object.entries(Object.assign({ action }, fields)).forEach(([name, value]) => {
+            const input = document.createElement('input');
+
+            input.type = 'hidden';
+            input.name = name;
+            input.value = value ?? '';
+
+            form.appendChild(input);
+        });
+
+        document.body.appendChild(form);
+        form.submit();
     }
 
 
@@ -126,13 +140,6 @@ document.addEventListener('DOMContentLoaded', function () {
     // ==========================================
     // REPORT MANAGEMENT
     // ==========================================
-
-    const reportStatusClasses = {
-        Active: 'status-badge active report-status-badge',
-        'In Custody': 'status-badge in-custody report-status-badge',
-        Resolved: 'status-badge resolved report-status-badge',
-        Archived: 'status-badge archived report-status-badge'
-    };
 
     function getReportId(button) {
         return button?.dataset.id || button?.dataset.reportId || '';
@@ -189,21 +196,24 @@ document.addEventListener('DOMContentLoaded', function () {
         const data = button.dataset;
 
         const fields = {
-            editReportId: getReportId(button),
-            editItemName: data.item,
+            editReportPk: data.pk,
+            editItem: data.item,
             editCategory: data.category,
             editLocation: data.location,
-            editReportDate: data.date,
-            editReporterName: data.reporter,
+            editDate: data.date,
+            editReporter: data.reporter,
             editDescription: data.description,
             editContact: data.contact,
-            editReportType: data.type,
-            editReportStatus: data.status
+            editType: data.type,
+            editStatus: data.status,
+            editImage: data.photo
         };
 
         Object.entries(fields).forEach(([id, value]) => {
             setValue(id, value);
         });
+
+        setText('editReportId', getReportId(button));
     });
 
 
@@ -262,60 +272,13 @@ document.addEventListener('DOMContentLoaded', function () {
         );
     });
 
-    // UPDATE REPORT STATUS
-
-    function updateReportStatus(button, status) {
-        if (!button) return;
-
-        const row = button.closest('tr');
-
-        if (!row) return;
-
-        const badge = $('.report-status-badge', row);
-
-        if (badge) {
-            badge.textContent = status;
-            badge.className =
-                reportStatusClasses[status] ||
-                'status-badge report-status-badge';
-        }
-
-        const isArchived = status === 'Archived';
-
-        button.className = isArchived
-            ? 'btn btn-sm btn-outline-success restore-report-btn'
-            : 'btn btn-sm btn-outline-secondary archive-report-btn';
-
-        button.innerHTML = isArchived
-            ? '<i class="bi bi-arrow-counterclockwise"></i>'
-            : '<i class="bi bi-archive"></i>';
-
-        button.title = isArchived ? 'Restore Report' : 'Archive Report';
-        button.dataset.status = status;
-
-        // Keep the original report information available.
-        if (!isArchived) {
-            delete button.dataset.previousStatus;
-        }
-    }
-
     // CONFIRM ARCHIVE
 
     getElement('confirmArchiveRecordBtn')?.addEventListener('click', function () {
 
         if (!selectedReportButton) return;
 
-        const currentStatus =
-            selectedReportButton.closest('tr')
-                ?.querySelector('.report-status-badge')
-                ?.textContent.trim() || 'Active';
-
-        selectedReportButton.dataset.previousStatus = currentStatus;
-
-        updateReportStatus(selectedReportButton, 'Archived');
-
-        hideModal(reportArchiveModal);
-        selectedReportButton = null;
+        submitPost('archive_report', { report_id: selectedReportButton.dataset.pk || '' });
     });
 
     // CONFIRM RESTORE
@@ -324,13 +287,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!selectedReportButton) return;
 
-        const previousStatus =
-            selectedReportButton.dataset.previousStatus || 'Active';
-
-        updateReportStatus(selectedReportButton, previousStatus);
-
-        hideModal(reportRestoreModal);
-        selectedReportButton = null;
+        submitPost('restore_report', { report_id: selectedReportButton.dataset.pk || '' });
     });
 
     // CLEAR SELECTION WHEN MODAL CLOSES
@@ -357,7 +314,7 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        button.closest('tr')?.remove();
+        submitPost('delete_report', { report_id: button.dataset.pk || '' });
     });
 
 
@@ -620,110 +577,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // ADD CUSTODY RECORD
     // ==========================================
 
-    const addCustodyForm = getElement('addCustodyForm');
-
-    addCustodyForm?.addEventListener('submit', function (event) {
-        event.preventDefault();
-
-        if (!addCustodyForm.checkValidity()) {
-            addCustodyForm.reportValidity();
-            return;
-        }
-
-        const formData = Object.fromEntries(
-            new FormData(addCustodyForm).entries()
-        );
-
-        if (!custodyTableBody) return;
-
-        const sequences = $$('.custody-id').map(element =>
-            Number(element.dataset.sequence || 0)
-        );
-
-        const nextSequence = Math.max(0, ...sequences) + 1;
-
-        const custodyId =
-            `CUS-${String(nextSequence).padStart(4, '0')}`;
-
-        const receivedDate =
-            formData.date_received || getLocalDateValue();
-
-        const row = document.createElement('tr');
-
-        row.innerHTML = `
-            <td>
-                <span
-                    class="fw-semibold text-danger custody-id"
-                    data-sequence="${nextSequence}"
-                >${custodyId}</span>
-            </td>
-
-            <td>
-                <div class="fw-semibold">${escapeHTML(formData.item_name)}</div>
-                <small class="text-muted">${escapeHTML(formData.category)}</small>
-            </td>
-
-            <td>${escapeHTML(formData.report_id || '-')}</td>
-
-            <td>${formatDate(receivedDate)}</td>
-
-            <td>${escapeHTML(formData.storage_location)}</td>
-
-            <td>
-                <span class="badge ${getCustodyStatusClass('Available')} custody-row-status">
-                    Available
-                </span>
-            </td>
-
-            <td>
-                <button
-                    type="button"
-                    class="btn btn-sm btn-outline-danger view-custody-btn"
-                    data-bs-toggle="modal"
-                    data-bs-target="#custodyDetailsModal"
-                    data-custody-id="${custodyId}"
-                    data-report-id="${escapeHTML(formData.report_id)}"
-                    data-item-name="${escapeHTML(formData.item_name)}"
-                    data-category="${escapeHTML(formData.category)}"
-                    data-description="${escapeHTML(formData.description)}"
-                    data-date-received="${escapeHTML(receivedDate)}"
-                    data-received-by="${escapeHTML(formData.received_by)}"
-                    data-storage-location="${escapeHTML(formData.storage_location)}"
-                    data-status="Available"
-                    data-claimed-by=""
-                    data-claimant-student-id=""
-                    data-date-claimed=""
-                    data-release-remarks=""
-                    data-history="[]"
-                >
-                    <i class="bi bi-eye"></i>
-                    View
-                </button>
-            </td>
-        `;
-
-        custodyTableBody.prepend(row);
-
-        const viewButton = $('.view-custody-btn', row);
-
-        addCustodyHistory(
-            viewButton,
-            'created',
-            'Custody Record Created',
-            `A new custody record was created for ${formData.item_name}.`
-        );
-
-        updateCustodyCount();
-
-        custodyCurrentPage = 1;
-        renderCustodyPagination();
-
-        hideModal(getElement('addCustodyModal'));
-
-        addCustodyForm.reset();
-
-        setValue('custodyDateReceived', getLocalDateValue());
-    });
+    // The add-custody form posts natively to item-custody.php (action=add_custody).
 
 
     // ==========================================
@@ -1004,78 +858,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
-            const button = activeCustodyButton;
-
-            button.dataset.status = newStatus;
-
-            updateCustodyStatusBadge(
-                getElement('detailCustodyStatus'),
-                newStatus
-            );
-
-            updateCustodyStatusBadge(
-                button.closest('tr')?.querySelector('.custody-row-status'),
-                newStatus
-            );
-
-            addCustodyHistory(
-                button,
-                'status',
-                'Custody Status Updated',
-                `Status changed from ${oldStatus} to ${newStatus}.`
-            );
-
-            const claimInformation = getElement('custodyClaimInformation');
-            const claimForm = getElement('custodyClaimForm');
-            const printButton = getElement('printCustodyReceiptBtn');
-            const confirmButton = getElement('confirmCustodyClaimBtn');
-
-            statusSelect.classList.add('d-none');
-
-            if (newStatus === 'Claimed') {
-                claimForm?.classList.remove('d-none');
-
-                setValue(
-                    'custodyDateClaimed',
-                    button.dataset.dateClaimed || getLocalDateValue()
-                );
-
-                this.classList.add('d-none');
-                confirmButton?.classList.remove('d-none');
-
-                printButton?.classList.add('d-none');
-
-                claimInformation?.classList.add('d-none');
-
-                return;
-            }
-
-            claimInformation?.classList.add('d-none');
-            claimForm?.classList.add('d-none');
-            printButton?.classList.add('d-none');
-
-            if (newStatus === 'Available') {
-                button.dataset.claimedBy = '';
-                button.dataset.claimantStudentId = '';
-                button.dataset.dateClaimed = '';
-                button.dataset.releaseRemarks = '';
-
-                setValue('custodyClaimantName', '');
-                setValue('custodyClaimantStudentId', '');
-                setValue('custodyDateClaimed', getLocalDateValue());
-                setValue('custodyReleaseRemarks', '');
-            }
-
-            this.classList.remove('d-none');
-
-            this.innerHTML = `
-                <i class="bi bi-arrow-repeat me-1"></i>
-                Update Status
-            `;
-
-            confirmButton?.classList.add('d-none');
-
-            updateCustodyCount();
+            submitPost('update_custody', {
+                custody_id: activeCustodyButton.dataset.pk || '',
+                status: newStatus
+            });
         });
 
 
@@ -1109,59 +895,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
-            const button = activeCustodyButton;
-
-            button.dataset.status = 'Claimed';
-            button.dataset.claimedBy = claimantName;
-            button.dataset.claimantStudentId = claimantStudentId;
-            button.dataset.dateClaimed = dateClaimed;
-            button.dataset.releaseRemarks = releaseRemarks;
-
-            updateCustodyStatusBadge(
-                getElement('detailCustodyStatus'),
-                'Claimed'
-            );
-
-            updateCustodyStatusBadge(
-                button.closest('tr')?.querySelector('.custody-row-status'),
-                'Claimed'
-            );
-
-            setText('detailCustodyClaimedBy', claimantName);
-            setText('detailCustodyClaimantStudentId', claimantStudentId);
-            setText('detailCustodyDateClaimed', formatDate(dateClaimed));
-            setText('detailCustodyReleaseRemarks', releaseRemarks);
-
-            getElement('custodyClaimInformation')
-                ?.classList.remove('d-none');
-
-            getElement('printCustodyReceiptBtn')
-                ?.classList.remove('d-none');
-
-            getElement('custodyClaimForm')
-                ?.classList.add('d-none');
-
-            this.classList.add('d-none');
-
-            const statusButton = getElement('updateCustodyStatusBtn');
-
-            if (statusButton) {
-                statusButton.classList.remove('d-none');
-
-                statusButton.innerHTML = `
-                    <i class="bi bi-arrow-repeat me-1"></i>
-                    Update Status
-                `;
-            }
-
-            addCustodyHistory(
-                button,
-                'claimed',
-                'Item Released to Claimant',
-                `Item released to ${claimantName} (Student ID: ${claimantStudentId}).`
-            );
-
-            updateCustodyCount();
+            submitPost('claim_custody', {
+                custody_id: activeCustodyButton.dataset.pk || ''
+            });
         });
 
 
@@ -1200,42 +936,10 @@ document.addEventListener('DOMContentLoaded', function () {
     // HISTORY & ARCHIVE MANAGEMENT
     // ==========================================
 
-    const historyArchiveKey = 'iskonek_history_archive';
-
     const historyArchiveModal = getElement('archiveConfirmationModal');
     const historyRestoreModal = getElement('restoreConfirmationModal');
 
-    let selectedHistoryRow = null;
-
-    function getArchivedHistory() {
-        try {
-            return JSON.parse(
-                localStorage.getItem(historyArchiveKey) || '[]'
-            );
-        } catch {
-            return [];
-        }
-    }
-
-    function saveArchivedHistory(records) {
-        try {
-            localStorage.setItem(
-                historyArchiveKey,
-                JSON.stringify(records)
-            );
-
-            return true;
-        } catch (error) {
-            console.error('Unable to save archive records:', error);
-            alert('Unable to save the archive record in this browser.');
-
-            return false;
-        }
-    }
-
-    function getHistoryViewButton(row) {
-        return row?.querySelector('[data-report-id]');
-    }
+    let selectedHistoryButton = null;
 
     // OPEN HISTORY ARCHIVE CONFIRMATION
 
@@ -1245,7 +949,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!button) return;
 
-        selectedHistoryRow = button.closest('tr');
+        selectedHistoryButton = button;
 
         showModal(historyArchiveModal);
     });
@@ -1258,7 +962,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!button) return;
 
-        selectedHistoryRow = button.closest('tr');
+        selectedHistoryButton = button;
 
         showModal(historyRestoreModal);
     });
@@ -1268,45 +972,12 @@ document.addEventListener('DOMContentLoaded', function () {
     getElement('confirmArchiveRecordBtn')
         ?.addEventListener('click', function () {
 
-            if (!selectedHistoryRow) return;
+            if (!selectedHistoryButton) return;
 
-            const viewButton = getHistoryViewButton(selectedHistoryRow);
-
-            if (!viewButton) return;
-
-            const data = viewButton.dataset;
-
-            const archivedRecords = getArchivedHistory();
-
-            const alreadyArchived = archivedRecords.some(
-                record => record.reportId === data.reportId
-            );
-
-            if (!alreadyArchived) {
-
-                archivedRecords.push({
-                    reportId: data.reportId,
-                    itemName: data.itemName,
-                    type: data.type,
-                    category: data.category,
-                    location: data.location,
-                    reporter: data.reporter,
-                    dateReported: data.dateReported,
-                    dateHandled: data.dateHandled,
-                    status: data.status,
-                    handledBy: data.handledBy,
-                    remarks: data.remarks,
-                    dateArchived: getLocalDateValue()
-                });
-
-                if (!saveArchivedHistory(archivedRecords)) return;
-            }
-
-            selectedHistoryRow.remove();
-
-            selectedHistoryRow = null;
-
-            hideModal(historyArchiveModal);
+            submitPost('archive_report', {
+                report_id: selectedHistoryButton.dataset.pk || '',
+                view: 'history'
+            });
         });
 
     // CONFIRM HISTORY RESTORE
@@ -1314,35 +985,22 @@ document.addEventListener('DOMContentLoaded', function () {
     getElement('confirmRestoreRecordBtn')
         ?.addEventListener('click', function () {
 
-            if (!selectedHistoryRow) return;
+            if (!selectedHistoryButton) return;
 
-            const viewButton = getHistoryViewButton(selectedHistoryRow);
-
-            if (!viewButton) return;
-
-            const reportId = viewButton.dataset.reportId;
-
-            const updatedRecords = getArchivedHistory().filter(
-                record => record.reportId !== reportId
-            );
-
-            if (!saveArchivedHistory(updatedRecords)) return;
-
-            selectedHistoryRow.remove();
-
-            selectedHistoryRow = null;
-
-            hideModal(historyRestoreModal);
+            submitPost('restore_report', {
+                report_id: selectedHistoryButton.dataset.pk || '',
+                view: 'archive'
+            });
         });
 
     // HISTORY MODAL CLEANUP
 
     historyArchiveModal?.addEventListener('hidden.bs.modal', function () {
-        selectedHistoryRow = null;
+        selectedHistoryButton = null;
     });
 
     historyRestoreModal?.addEventListener('hidden.bs.modal', function () {
-        selectedHistoryRow = null;
+        selectedHistoryButton = null;
     });
 
 

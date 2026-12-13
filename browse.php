@@ -1,16 +1,18 @@
 <?php
+require __DIR__ . '/config/db.php';
+
 $pageTitle = 'Browse Reports | ISKONEK';
 $activePage = 'browse';
 
-// Temporary frontend data. This will be replaced with database records later.
-$items = [
-    ['id' => 1, 'name' => 'Black Wireless Earbuds', 'description' => 'Found near the library entrance.', 'status' => 'Found', 'date' => 'December 11, 2026', 'location' => 'Library', 'category' => 'Electronics', 'image' => null],
-    ['id' => 2, 'name' => 'Student ID Holder', 'description' => 'Black ID holder with a red strap.', 'status' => 'Lost', 'date' => 'December 10, 2026', 'location' => 'Main Building', 'category' => 'Personal Items', 'image' => null],
-    ['id' => 3, 'name' => 'Blue Water Bottle', 'description' => 'Reusable blue bottle left in a classroom.', 'status' => 'Found', 'date' => 'December 9, 2026', 'location' => 'NALLRC', 'category' => 'Accessories', 'image' => null],
-    ['id' => 4, 'name' => 'Scientific Calculator', 'description' => 'Casio calculator with name sticker at the back.', 'status' => 'Lost', 'date' => 'December 8, 2026', 'location' => 'Engineering Building', 'category' => 'Electronics', 'image' => null],
-    ['id' => 5, 'name' => 'Black Wallet', 'description' => 'Small black wallet. No further details provided.', 'status' => 'Lost', 'date' => 'December 7, 2026', 'location' => 'Canteen', 'category' => 'Personal Items', 'image' => null],
-    ['id' => 6, 'name' => 'Umbrella', 'description' => 'Gray folding umbrella turned over to the guard.', 'status' => 'Found', 'date' => 'December 6, 2026', 'location' => 'Main Gate', 'category' => 'Accessories', 'image' => null],
-];
+$items = $pdo->query("
+    SELECT r.report_id AS id, r.item_name AS name, r.description, r.report_type AS status,
+           to_char(r.date_occurred, 'FMMonth FMDD, YYYY') AS date,
+           r.location, r.photo_path AS image, c.category_name AS category
+    FROM reports r
+    JOIN categories c ON c.category_id = r.category_id
+    WHERE r.status = 'Active'
+    ORDER BY r.created_at DESC
+")->fetchAll();
 
 require __DIR__ . '/includes/header.php';
 ?>

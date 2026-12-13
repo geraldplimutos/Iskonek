@@ -1,26 +1,20 @@
 <?php
+session_start();
+require __DIR__ . '/config/db.php';
+
 $pageTitle = 'ISKONEK | PUP Lost and Found';
 $activePage = 'home';
 
-// Temporary sample data. Replace this array with database results later.
-$recentItems = [
-    [
-        'name' => 'Black Wireless Earbuds',
-        'description' => 'Found near the library entrance.',
-        'status' => 'Found',
-        'date' => 'December 11, 2026',
-        'location' => 'PUP Sta. Mesa',
-        'image' => null,
-    ],
-    [
-        'name' => 'Student ID Holder',
-        'description' => 'Black ID holder with a red strap.',
-        'status' => 'Lost',
-        'date' => 'December 10, 2026',
-        'location' => 'Main Building',
-        'image' => null,
-    ],
-];
+$recentItems = $pdo->query("
+    SELECT r.item_name AS name, r.description, r.report_type AS status,
+           to_char(r.date_occurred, 'FMMonth FMDD, YYYY') AS date,
+           r.location, r.photo_path AS image, c.category_name AS category
+    FROM reports r
+    JOIN categories c ON c.category_id = r.category_id
+    WHERE r.status = 'Active'
+    ORDER BY r.created_at DESC
+    LIMIT 4
+")->fetchAll();
 
 require __DIR__ . '/includes/header.php';
 ?>
@@ -43,7 +37,7 @@ require __DIR__ . '/includes/header.php';
         Browse reports
     </a>
 
-    <a href="#" class="btn btn-outline-brand btn-lg" data-login-required>
+    <a href="<?= isset($_SESSION['user_id']) ? 'report.php' : '#' ?>" class="btn btn-outline-brand btn-lg"<?= isset($_SESSION['user_id']) ? '' : ' data-login-required' ?>>
         Report an item
     </a>
 
