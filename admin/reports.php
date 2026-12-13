@@ -1,4 +1,3 @@
-
 <?php
 
 $pageTitle = 'Report Management';
@@ -7,117 +6,104 @@ $activePage = 'reports';
 $topbarTitle = 'Report Management';
 $topbarSubtitle = 'Monitor, update, and manage all Lost and Found reports.';
 
+require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/includes/helpers.php';
+
+function findCategoryId(PDO $pdo, string $name): ?int {
+    if ($name === '') return null;
+    $stmt = $pdo->prepare('SELECT category_id FROM categories WHERE category_name = ?');
+    $stmt->execute([$name]);
+    $id = $stmt->fetchColumn();
+    return $id === false ? null : (int) $id;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = $_POST['action'] ?? '';
+    $reportId = (int) ($_POST['report_id'] ?? 0);
+
+    if ($action === 'edit_report' && $reportId > 0) {
+        $stmt = $pdo->prepare('SELECT status FROM reports WHERE report_id = ?');
+        $stmt->execute([$reportId]);
+        $oldStatus = $stmt->fetchColumn();
+
+        if ($oldStatus !== false) {
+            $status = $_POST['status'] ?? $oldStatus;
+
+            $stmt = $pdo->prepare('UPDATE reports SET item_name = ?, report_type = ?, description = ?, location = ?, date_occurred = ?, photo_path = ?, status = ? WHERE report_id = ?');
+            $stmt->execute([
+                trim($_POST['item_name'] ?? ''),
+                ($_POST['report_type'] ?? '') === 'Found' ? 'Found' : 'Lost',
+                trim($_POST['description'] ?? ''),
+                trim($_POST['location'] ?? ''),
+                ($_POST['date_occurred'] ?? '') ?: date('Y-m-d'),
+                trim($_POST['photo_path'] ?? '') ?: null,
+                $status,
+                $reportId,
+            ]);
+
+            $categoryId = findCategoryId($pdo, trim($_POST['category'] ?? ''));
+            if ($categoryId !== null) {
+                $pdo->prepare('UPDATE reports SET category_id = ? WHERE report_id = ?')->execute([$categoryId, $reportId]);
+            }
+
+            if ($status !== $oldStatus) {
+                adminStatusHistory($pdo, $reportId, $oldStatus, $status);
+                adminNotify($pdo, $reportId, 'Your report status was updated to ' . $status . '.');
+            }
+
+            adminLog($pdo, 'Updated report', 'report', $reportId);
+            $_SESSION['success'] = 'Report updated successfully.';
+        }
+    }
+
+    if (($action === 'archive_report' || $action === 'restore_report') && $reportId > 0) {
+        adminArchiveReport($pdo, $reportId, $action === 'archive_report');
+        $_SESSION['success'] = $action === 'archive_report' ? 'Report archived.' : 'Report restored.';
+    }
+
+    if ($action === 'delete_report' && $reportId > 0) {
+        adminLog($pdo, 'Deleted report', 'report', $reportId);
+        $pdo->prepare('DELETE FROM reports WHERE report_id = ?')->execute([$reportId]);
+        $_SESSION['success'] = 'Report deleted.';
+    }
+
+    header('Location: reports.php');
+    exit;
+}
+
 // ==========================================
-// SAMPLE REPORT DATA
-// Future database table: reports
+// REPORT DATA
 // ==========================================
 
-$reports = [
-    [
-        'id' => 'RPT-0248',
-        'item' => 'Black Leather Wallet',
-        'type' => 'Lost',
-        'category' => 'Personal Belongings',
-        'location' => 'Main Building',
-        'date' => '2026-12-12',
-        'reporter' => 'Juan Dela Cruz',
-        'status' => 'Active',
-        'description' => 'A black leather wallet containing a student ID and several cards.',
-        'contact' => 'juan@example.com',
-        'image' => ''
-    ],
-    [
-        'id' => 'RPT-0247',
-        'item' => 'White Wireless Earbuds',
-        'type' => 'Found',
-        'category' => 'Electronics',
-        'location' => 'Library',
-        'date' => '2026-12-11',
-        'reporter' => 'Maria Santos',
-        'status' => 'In Custody',
-        'description' => 'A pair of white wireless earbuds found inside the library.',
-        'contact' => 'maria@example.com',
-        'image' => ''
-    ],
-    [
-        'id' => 'RPT-0246',
-        'item' => 'Blue Water Bottle',
-        'type' => 'Lost',
-        'category' => 'Personal Belongings',
-        'location' => 'Gymnasium',
-        'date' => '2026-12-10',
-        'reporter' => 'Pedro Reyes',
-        'status' => 'Resolved',
-        'description' => 'A blue reusable water bottle.',
-        'contact' => 'pedro@example.com',
-        'image' => ''
-    ],
-    [
-        'id' => 'RPT-0245',
-        'item' => 'Student ID',
-        'type' => 'Found',
-        'category' => 'Identification',
-        'location' => 'Cafeteria',
-        'date' => '2026-12-09',
-        'reporter' => 'Ana Garcia',
-        'status' => 'Active',
-        'description' => 'A student identification card found near the cafeteria.',
-        'contact' => 'ana@example.com',
-        'image' => ''
-    ],
-    [
-        'id' => 'RPT-0244',
-        'item' => 'Silver Wristwatch',
-        'type' => 'Lost',
-        'category' => 'Accessories',
-        'location' => 'Engineering Building',
-        'date' => '2026-12-08',
-        'reporter' => 'Mark Villanueva',
-        'status' => 'Archived',
-        'description' => 'A silver wristwatch.',
-        'contact' => 'mark@example.com',
-        'image' => ''
-    ],
-    [
-        'id' => 'RPT-0243',
-        'item' => 'Black Umbrella',
-        'type' => 'Found',
-        'category' => 'Personal Belongings',
-        'location' => 'Covered Court',
-        'date' => '2026-12-07',
-        'reporter' => 'Angela Cruz',
-        'status' => 'In Custody',
-        'description' => 'A black folding umbrella.',
-        'contact' => 'angela@example.com',
-        'image' => ''
-    ],
-    [
-        'id' => 'RPT-0242',
-        'item' => 'Calculator',
-        'type' => 'Lost',
-        'category' => 'School Supplies',
-        'location' => 'Room 204',
-        'date' => '2026-12-06',
-        'reporter' => 'John Mendoza',
-        'status' => 'Resolved',
-        'description' => 'A scientific calculator.',
-        'contact' => 'john@example.com',
-        'image' => ''
-    ],
-    [
-        'id' => 'RPT-0241',
-        'item' => 'Blue Backpack',
-        'type' => 'Found',
-        'category' => 'Bags',
-        'location' => 'Student Center',
-        'date' => '2026-12-05',
-        'reporter' => 'Carlo Ramos',
-        'status' => 'Active',
-        'description' => 'A blue backpack found at the student center.',
-        'contact' => 'carlo@example.com',
-        'image' => ''
-    ],
-];
+$reportRows = $pdo->query(
+    "SELECT r.report_id, r.item_name, r.report_type, r.description, r.date_occurred, r.location,
+            r.photo_path, r.status, c.category_name, u.full_name AS reporter, u.institutional_email
+     FROM reports r
+     JOIN categories c ON c.category_id = r.category_id
+     JOIN users u ON u.user_id = r.user_id
+     ORDER BY r.report_id DESC"
+)->fetchAll();
+
+$reports = [];
+
+foreach ($reportRows as $row) {
+    $reports[] = [
+        'pk' => $row['report_id'],
+        'id' => adminCode('RPT', $row['report_id']),
+        'item' => $row['item_name'],
+        'type' => $row['report_type'],
+        'category' => $row['category_name'],
+        'location' => $row['location'],
+        'date' => $row['date_occurred'],
+        'reporter' => $row['full_name'],
+        'status' => $row['status'],
+        'description' => $row['description'],
+        'contact' => $row['institutional_email'],
+        'photo' => $row['photo_path'] ?? '',
+        'image' => $row['photo_path'] ? '../' . $row['photo_path'] : ''
+    ];
+}
 
 // ==========================================
 // HELPER FUNCTIONS
@@ -220,6 +206,8 @@ require __DIR__ . '/includes/head.php';
         <?php require __DIR__ . '/includes/topbar.php'; ?>
 
         <main class="admin-content">
+
+            <?php adminFlash(); ?>
 
             <!-- PAGE INTRODUCTION -->
             <div class="dashboard-intro">
@@ -479,6 +467,7 @@ require __DIR__ . '/includes/head.php';
                                                     class="btn btn-sm btn-light border edit-report-btn"
                                                     data-bs-toggle="modal"
                                                     data-bs-target="#editReportModal"
+                                                    data-pk="<?= escapeOutput($report['pk']) ?>"
                                                     data-id="<?= escapeOutput($report['id']) ?>"
                                                     data-item="<?= escapeOutput($report['item']) ?>"
                                                     data-type="<?= escapeOutput($report['type']) ?>"
@@ -489,7 +478,7 @@ require __DIR__ . '/includes/head.php';
                                                     data-status="<?= escapeOutput($report['status']) ?>"
                                                     data-description="<?= escapeOutput($report['description']) ?>"
                                                     data-contact="<?= escapeOutput($report['contact']) ?>"
-                                                    data-image="<?= escapeOutput($report['image']) ?>"
+                                                    data-photo="<?= escapeOutput($report['photo']) ?>"
                                                     title="Edit Report"
                                                 >
                                                     <i class="bi bi-pencil-square"></i>
@@ -501,6 +490,7 @@ require __DIR__ . '/includes/head.php';
                                                     <button
                                                         type="button"
                                                         class="btn btn-sm btn-outline-success restore-report-btn"
+                                                        data-pk="<?= escapeOutput($report['pk']) ?>"
                                                         data-id="<?= escapeOutput($report['id']) ?>"
                                                         data-item="<?= escapeOutput($report['item']) ?>"
                                                         title="Restore Report"
@@ -513,6 +503,7 @@ require __DIR__ . '/includes/head.php';
                                                     <button
                                                         type="button"
                                                         class="btn btn-sm btn-outline-secondary archive-report-btn"
+                                                        data-pk="<?= escapeOutput($report['pk']) ?>"
                                                         data-id="<?= escapeOutput($report['id']) ?>"
                                                         data-item="<?= escapeOutput($report['item']) ?>"
                                                         title="Archive Report"
@@ -526,6 +517,7 @@ require __DIR__ . '/includes/head.php';
                                                 <button
                                                     type="button"
                                                     class="btn btn-sm btn-outline-danger delete-report-btn"
+                                                    data-pk="<?= escapeOutput($report['pk']) ?>"
                                                     data-id="<?= escapeOutput($report['id']) ?>"
                                                     title="Delete Report"
                                                 >

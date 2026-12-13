@@ -136,7 +136,7 @@ $navigationGroups = [
             <small>System Admin</small>
         </div>
 
-        <a href="../login.php"
+        <a href="../auth/logout.php"
            class="sidebar-logout"
            title="Log out">
             <i class="bi bi-box-arrow-right"></i>

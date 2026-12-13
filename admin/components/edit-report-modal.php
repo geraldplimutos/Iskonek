@@ -31,9 +31,10 @@
             <!-- BODY -->
             <div class="modal-body p-4">
 
-                <form id="editReportForm">
+                <form id="editReportForm" method="post" action="reports.php">
 
-                    <input type="hidden" id="editId">
+                    <input type="hidden" name="action" value="edit_report">
+                    <input type="hidden" id="editReportPk" name="report_id">
 
                     <!-- ITEM INFORMATION -->
                     <div class="mb-4">
@@ -45,22 +46,22 @@
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label for="editItem" class="form-label fw-semibold">Item Name</label>
-                                <input type="text" class="form-control" id="editItem" required>
+                                <input type="text" class="form-control" id="editItem" name="item_name" required>
                             </div>
 
                             <div class="col-md-6">
                                 <label for="editCategory" class="form-label fw-semibold">Category</label>
-                                <input type="text" class="form-control" id="editCategory" required>
+                                <input type="text" class="form-control" id="editCategory" name="category" required>
                             </div>
 
                             <div class="col-12">
                                 <label for="editDescription" class="form-label fw-semibold">Description</label>
-                                <textarea class="form-control" id="editDescription" rows="3"></textarea>
+                                <textarea class="form-control" id="editDescription" name="description" rows="3"></textarea>
                             </div>
 
                             <div class="col-12">
                                 <label for="editImage" class="form-label fw-semibold">Image URL</label>
-                                <input type="text" class="form-control" id="editImage" placeholder="Enter image URL">
+                                <input type="text" class="form-control" id="editImage" name="photo_path" placeholder="Enter image URL">
                                 <div class="form-text">Image upload integration can be added later.</div>
                             </div>
                         </div>
@@ -78,7 +79,7 @@
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label for="editType" class="form-label fw-semibold">Report Type</label>
-                                <select class="form-select" id="editType" required>
+                                <select class="form-select" id="editType" name="report_type" required>
                                     <option value="Lost">Lost Item</option>
                                     <option value="Found">Found Item</option>
                                 </select>
@@ -86,7 +87,7 @@
 
                             <div class="col-md-6">
                                 <label for="editStatus" class="form-label fw-semibold">Report Status</label>
-                                <select class="form-select" id="editStatus" required>
+                                <select class="form-select" id="editStatus" name="status" required>
                                     <option value="Active">Active</option>
                                     <option value="In Custody">In Custody</option>
                                     <option value="Resolved">Resolved</option>
@@ -108,12 +109,12 @@
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label for="editLocation" class="form-label fw-semibold">Location</label>
-                                <input type="text" class="form-control" id="editLocation" required>
+                                <input type="text" class="form-control" id="editLocation" name="location" required>
                             </div>
 
                             <div class="col-md-6">
                                 <label for="editDate" class="form-label fw-semibold">Date Reported</label>
-                                <input type="date" class="form-control" id="editDate" required>
+                                <input type="date" class="form-control" id="editDate" name="date_occurred" required>
                             </div>
                         </div>
                     </div>

@@ -1,7 +1,7 @@
 <?php
 
-define('SMTP_EMAIL', 'sample@gmail.com');
-define('SMTP_APP_PASSWORD', 'xxxx xxxx xxxx xxxx');
+define('SMTP_EMAIL', 'limutosgerald@gmail.com');
+define('SMTP_APP_PASSWORD', 'zsce wtul frqr gini');
 
 function send_otp_email(string $to, int $otp): bool
 {

@@ -3,81 +3,98 @@
 $pageTitle = 'Item Custody Management';
 $activePage = 'item-custody';
 
-/*
-|--------------------------------------------------------------------------
-| SAMPLE CUSTODY RECORDS
-|--------------------------------------------------------------------------
-| Temporary data for frontend development.
-| These fields are structured for future database integration.
-*/
+require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/includes/helpers.php';
 
-$custodyRecords = [
-    [
-        'custody_id' => 'CUS-0001',
-        'report_id' => 'RPT-0247',
-        'item_name' => 'White Wireless Earbuds',
-        'category' => 'Electronics',
-        'description' => 'White wireless earbuds inside a charging case.',
-        'date_received' => '2026-12-11',
-        'received_by' => 'Admin Staff',
-        'storage_location' => 'Lost and Found Office - Cabinet A',
-        'status' => 'Available',
-        'claimed_by' => '',
-        'date_claimed' => ''
-    ],
-    [
-        'custody_id' => 'CUS-0002',
-        'report_id' => 'RPT-0243',
-        'item_name' => 'Black Umbrella',
-        'category' => 'Personal Belongings',
-        'description' => 'Black folding umbrella with a curved handle.',
-        'date_received' => '2026-12-07',
-        'received_by' => 'Admin Staff',
-        'storage_location' => 'Lost and Found Office - Cabinet B',
-        'status' => 'Available',
-        'claimed_by' => '',
-        'date_claimed' => ''
-    ],
-    [
-        'custody_id' => 'CUS-0003',
-        'report_id' => 'RPT-0239',
-        'item_name' => 'Student ID',
-        'category' => 'Identification',
-        'description' => 'PUP student identification card.',
-        'date_received' => '2026-12-05',
-        'received_by' => 'Office Staff',
-        'storage_location' => 'Lost and Found Office - Drawer 1',
-        'status' => 'Claimed',
-        'claimed_by' => 'Michael Santos',
-        'date_claimed' => '2026-12-08'
-    ],
-    [
-        'custody_id' => 'CUS-0004',
-        'report_id' => 'RPT-0235',
-        'item_name' => 'Blue Backpack',
-        'category' => 'Bags',
-        'description' => 'Blue backpack containing school supplies.',
-        'date_received' => '2026-12-03',
-        'received_by' => 'Admin Staff',
-        'storage_location' => 'Lost and Found Office - Cabinet C',
-        'status' => 'Available',
-        'claimed_by' => '',
-        'date_claimed' => ''
-    ],
-    [
-        'custody_id' => 'CUS-0005',
-        'report_id' => 'RPT-0228',
-        'item_name' => 'Scientific Calculator',
-        'category' => 'School Supplies',
-        'description' => 'Black scientific calculator.',
-        'date_received' => '2026-11-28',
-        'received_by' => 'Office Staff',
-        'storage_location' => 'Lost and Found Office - Drawer 2',
-        'status' => 'Disposed',
-        'claimed_by' => '',
-        'date_claimed' => ''
-    ],
-];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = $_POST['action'] ?? '';
+
+    if ($action === 'add_custody') {
+        $reportId = adminParseId($_POST['report_id'] ?? '');
+
+        $stmt = $pdo->prepare('SELECT 1 FROM reports WHERE report_id = ?');
+        $stmt->execute([$reportId]);
+
+        if ($stmt->fetchColumn()) {
+            $stmt = $pdo->prepare('INSERT INTO item_custody (report_id, received_by) VALUES (?, ?) RETURNING custody_id');
+            $stmt->execute([$reportId, $_SESSION['user_id']]);
+            adminLog($pdo, 'Added custody record', 'custody', (int) $stmt->fetchColumn());
+            $_SESSION['success'] = 'Custody record added.';
+        } else {
+            $_SESSION['error'] = 'Related report not found. Enter a valid report ID.';
+        }
+    }
+
+    if ($action === 'update_custody' || $action === 'claim_custody') {
+        $custodyId = (int) ($_POST['custody_id'] ?? 0);
+        $status = $action === 'claim_custody' ? 'Claimed' : ($_POST['status'] ?? 'Available');
+        $held = $status === 'Available';
+
+        if ($custodyId > 0) {
+            $stmt = $pdo->prepare('SELECT report_id FROM item_custody WHERE custody_id = ?');
+            $stmt->execute([$custodyId]);
+            $reportId = $stmt->fetchColumn();
+
+            if ($reportId !== false) {
+                if ($held) {
+                    $pdo->prepare('UPDATE item_custody SET is_currently_held = TRUE, released_by = NULL, released_at = NULL WHERE custody_id = ?')
+                        ->execute([$custodyId]);
+                } else {
+                    $pdo->prepare('UPDATE item_custody SET is_currently_held = FALSE, released_by = ?, released_at = CURRENT_TIMESTAMP WHERE custody_id = ?')
+                        ->execute([$_SESSION['user_id'], $custodyId]);
+
+                    $stmt = $pdo->prepare('SELECT status FROM reports WHERE report_id = ?');
+                    $stmt->execute([$reportId]);
+                    $oldStatus = $stmt->fetchColumn();
+
+                    if ($oldStatus !== false && $oldStatus !== 'Resolved') {
+                        $pdo->prepare("UPDATE reports SET status = 'Resolved' WHERE report_id = ?")->execute([$reportId]);
+                        adminStatusHistory($pdo, (int) $reportId, $oldStatus, 'Resolved', 'Item released from custody');
+                        adminNotify($pdo, (int) $reportId, 'Your reported item has been released. Your report is now resolved.');
+                    }
+                }
+
+                adminLog($pdo, $action === 'claim_custody' ? 'Released item to claimant' : 'Updated custody record', 'custody', $custodyId);
+                $_SESSION['success'] = $action === 'claim_custody' ? 'Item released to claimant.' : 'Custody record updated.';
+            }
+        }
+    }
+
+    header('Location: item-custody.php');
+    exit;
+}
+
+$custodyRows = $pdo->query(
+    "SELECT ic.custody_id, ic.report_id, ic.received_at, ic.is_currently_held, ic.released_at,
+            r.item_name, r.description, c.category_name,
+            u.full_name AS received_by_name, ru.full_name AS released_by_name
+     FROM item_custody ic
+     JOIN reports r ON r.report_id = ic.report_id
+     JOIN categories c ON c.category_id = r.category_id
+     JOIN users u ON u.user_id = ic.received_by
+     LEFT JOIN users ru ON ru.user_id = ic.released_by
+     ORDER BY ic.custody_id DESC"
+)->fetchAll();
+
+$custodyRecords = [];
+
+foreach ($custodyRows as $row) {
+    $custodyRecords[] = [
+        'pk' => $row['custody_id'],
+        'custody_id' => adminCode('CUS', $row['custody_id']),
+        'report_id' => adminCode('RPT', $row['report_id']),
+        'item_name' => $row['item_name'],
+        'category' => $row['category_name'],
+        'description' => $row['description'],
+        'date_received' => date('Y-m-d', strtotime($row['received_at'])),
+        'received_by' => $row['received_by_name'],
+        'storage_location' => '',
+        'status' => $row['is_currently_held'] ? 'Available' : 'Claimed',
+        'claimed_by' => $row['released_by_name'] ?? '',
+        'date_claimed' => $row['released_at'] ? date('Y-m-d', strtotime($row['released_at'])) : ''
+    ];
+}
 
 function custodyEscape($value)
 {
@@ -162,6 +179,8 @@ require __DIR__ . '/includes/head.php';
 
         <main class="admin-content">
 
+            <?php adminFlash(); ?>
+
             <!-- PAGE HEADER -->
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
 
@@ -191,7 +210,7 @@ require __DIR__ . '/includes/head.php';
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
                                     <p class="text-muted small mb-1">Total Items</p>
-                                    <h3 class="fw-bold mb-0" totalCustodyCount>
+                                    <h3 class="fw-bold mb-0" id="totalCustodyCount">
                                         <?= $totalItems ?>
                                     </h3>
                                 </div>
@@ -210,7 +229,7 @@ require __DIR__ . '/includes/head.php';
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
                                     <p class="text-muted small mb-1">Available</p>
-                                    <h3 class="fw-bold mb-0" availableCustodyCount>
+                                    <h3 class="fw-bold mb-0" id="availableCustodyCount">
                                         <?= $availableItems ?>
                                     </h3>
                                 </div>
@@ -229,7 +248,7 @@ require __DIR__ . '/includes/head.php';
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
                                     <p class="text-muted small mb-1">Claimed</p>
-                                    <h3 class="fw-bold mb-0" claimedCustodyCount>
+                                    <h3 class="fw-bold mb-0" id="claimedCustodyCount">
                                         <?= $claimedItems ?>
                                     </h3>
                                 </div>
@@ -248,7 +267,7 @@ require __DIR__ . '/includes/head.php';
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
                                     <p class="text-muted small mb-1">Disposed</p>
-                                    <h3 class="fw-bold mb-0" disposedCustodyCount>
+                                    <h3 class="fw-bold mb-0" id="disposedCustodyCount">
                                         <?= $disposedItems ?>
                                     </h3>
                                 </div>
@@ -359,7 +378,7 @@ require __DIR__ . '/includes/head.php';
                             </tr>
                         </thead>
 
-                        <tbody>
+                        <tbody id="custodyTableBody">
 
                             <?php if (empty($filteredRecords)): ?>
 
@@ -418,6 +437,7 @@ require __DIR__ . '/includes/head.php';
                                             <button
                                                 type="button"
                                                 class="btn btn-sm btn-outline-secondary view-custody-btn"
+                                                data-pk="<?= custodyEscape($record['pk']) ?>"
                                                 data-custody-id="<?= custodyEscape($record['custody_id']) ?>"
                                                 data-report-id="<?= custodyEscape($record['report_id']) ?>"
                                                 data-item-name="<?= custodyEscape($record['item_name']) ?>"

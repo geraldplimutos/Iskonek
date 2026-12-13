@@ -33,7 +33,9 @@
             <!-- BODY -->
             <div class="modal-body p-4">
 
-                <form id="addCustodyForm">
+                <form id="addCustodyForm" method="post" action="item-custody.php">
+
+                    <input type="hidden" name="action" value="add_custody">
 
                     <!-- ITEM INFORMATION -->
                     <h6 class="fw-bold mb-3">
@@ -113,6 +115,7 @@
                                 id="custodyReportId"
                                 name="report_id"
                                 placeholder="e.g. RPT-0247"
+                                required
                             >
                             <div class="form-text">
                                 Enter the related Found Item report ID, if available.

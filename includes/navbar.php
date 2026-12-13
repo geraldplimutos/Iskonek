@@ -1,6 +1,7 @@
 <?php
 $activePage = $activePage ?? '';
 $isAuthPage = in_array($activePage, ['login', 'signup'], true);
+$isLoggedIn = isset($_SESSION['user_id']);
 $navActionUrl = $activePage === 'login' ? 'signup.php' : 'login.php';
 $navActionLabel = $activePage === 'login' ? 'Sign-Up' : 'Login';
 ?>
@@ -25,11 +26,27 @@ $navActionLabel = $activePage === 'login' ? 'Sign-Up' : 'Login';
                     <a class="nav-link <?= $activePage === 'browse' ? 'active' : '' ?>" href="browse.php">Browse Reports</a>
                 </li>
 
-                <li class="nav-item ms-lg-2">
-                    <a class="btn btn-nav" href="<?= htmlspecialchars($navActionUrl) ?>">
-                        <?= htmlspecialchars($navActionLabel) ?>
-                    </a>
-                </li>
+                <?php if ($isLoggedIn): ?>
+                    <li class="nav-item">
+                        <span class="nav-link">Hi, <?= htmlspecialchars($_SESSION['full_name'] ?? '') ?></span>
+                    </li>
+
+                    <?php if (($_SESSION['role'] ?? '') === 'Admin'): ?>
+                        <li class="nav-item">
+                            <a class="nav-link" href="admin/dashboard.php">Admin Panel</a>
+                        </li>
+                    <?php endif; ?>
+
+                    <li class="nav-item ms-lg-2">
+                        <a class="btn btn-nav" href="auth/logout.php">Logout</a>
+                    </li>
+                <?php else: ?>
+                    <li class="nav-item ms-lg-2">
+                        <a class="btn btn-nav" href="<?= htmlspecialchars($navActionUrl) ?>">
+                            <?= htmlspecialchars($navActionLabel) ?>
+                        </a>
+                    </li>
+                <?php endif; ?>
             </ul>
         </div>
     </div>
