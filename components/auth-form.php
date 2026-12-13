@@ -1,6 +1,8 @@
 <?php
 $authType = $authType ?? 'login';
 $isLogin = $authType === 'login';
+$error = $_SESSION['error'] ?? null;
+unset($_SESSION['error']);
 ?>
 <section class="auth-card" aria-labelledby="authHeading">
     <div class="auth-card-heading">
@@ -10,12 +12,16 @@ $isLogin = $authType === 'login';
         <?php endif; ?>
     </div>
 
+    <?php if ($error): ?>
+        <div class="alert alert-danger py-2 small" role="alert"><?= htmlspecialchars($error) ?></div>
+    <?php endif; ?>
+
     <?php if ($isLogin): ?>
-        <form action="#" method="post" id="loginForm">
+        <form action="auth/login.php" method="post" id="loginForm">
             <div class="auth-field">
-                <label for="studentNumber">Student Number</label>
-                <input class="form-control" type="text" id="studentNumber" name="student_number"
-                       placeholder="ST-XXXX-XXX-XXX" autocomplete="username" required>
+                <label for="institutionalEmail">Institutional Email</label>
+                <input class="form-control" type="email" id="institutionalEmail" name="institutional_email"
+                       placeholder="name@pup.edu.ph" autocomplete="username" required>
             </div>
 
             <div class="auth-field">
@@ -35,11 +41,17 @@ $isLogin = $authType === 'login';
             Don't have an account? <a href="signup.php">Register here.</a>
         </p>
     <?php else: ?>
-        <form action="#" method="post" id="signupForm">
+        <form action="auth/register.php" method="post" id="signupForm">
             <div class="auth-field">
                 <label for="signupStudentNumber">Student Number</label>
                 <input class="form-control" type="text" id="signupStudentNumber" name="student_number"
                        placeholder="ST-XXXX-XXX-XXX" autocomplete="username" required>
+            </div>
+
+            <div class="auth-field">
+                <label for="signupEmail">Institutional Email</label>
+                <input class="form-control" type="email" id="signupEmail" name="institutional_email"
+                       placeholder="name@pup.edu.ph" autocomplete="email" required>
             </div>
 
             <div class="row g-2">
