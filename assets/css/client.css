@@ -9,13 +9,18 @@
     --soft: #faf8f6;
 }
 * { box-sizing: border-box; }
+html { overflow-y: scroll; }
 body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
     margin: 0;
     color: var(--ink);
     background: var(--surface);
     font-family: "DM Sans", sans-serif;
     -webkit-font-smoothing: antialiased;
 }
+main { flex: 1; }
 a { text-decoration: none; }
 .site-navbar {
     min-height: 76px;

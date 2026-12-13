@@ -7,7 +7,7 @@ $recentItems = array_slice(getBrowsableReports(), 0, 4);
 $steps = [
     ['bi-search', 'Browse reports', 'Check the latest lost and found reports submitted by the PUP community.'],
     ['bi-clipboard-plus', 'Submit a report', 'Share the details of an item you lost or found so others can identify it.'],
-    ['bi-handshake', 'Reconnect', 'Coordinate with the rightful owner or visit the FaMO office to get the item back.'],
+    ['bi-people', 'Reconnect', 'Coordinate with the rightful owner or visit the FaMO office to get the item back.'],
 ];
 require __DIR__ . '/includes/header.php';
 ?>
