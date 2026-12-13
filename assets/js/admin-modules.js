@@ -77,23 +77,22 @@
         });
     }
 
-    // Settings: browser-local prototype persistence; backend must enforce security settings.
+    // Settings: interface preferences persist in the browser; the admin profile + password post to the backend.
     const settingsForm = $('#adminSettingsForm');
     if (settingsForm) {
         const key = 'iskonek_admin_settings_v1';
+        const isLocalField = id => id && !id.startsWith('admin');
         const saved = readStore(key, null);
         if (saved) Object.entries(saved).forEach(([id, value]) => {
+            if (!isLocalField(id)) return;
             const field = document.getElementById(id); if (field) field.type === 'checkbox' ? field.checked = Boolean(value) : field.value = value;
         });
-        settingsForm.addEventListener('submit', event => {
-            event.preventDefault();
+        settingsForm.addEventListener('submit', () => {
             const values = {};
             $$('input, textarea, select', settingsForm).forEach(field => {
-                if (field.id) values[field.id] = field.type === 'checkbox' ? field.checked : field.value;
+                if (isLocalField(field.id)) values[field.id] = field.type === 'checkbox' ? field.checked : field.value;
             });
             writeStore(key, values);
-            const button = $('button[type="submit"]', settingsForm);
-            if (button) { const original = button.innerHTML; button.innerHTML = '<i class="bi bi-check2 me-1"></i>Saved locally'; button.disabled = true; setTimeout(() => { button.innerHTML = original; button.disabled = false; }, 1600); }
         });
     }
 

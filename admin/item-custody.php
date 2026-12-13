@@ -32,16 +32,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $held = $status === 'Available';
 
         if ($custodyId > 0) {
-            if ($held) {
-                $pdo->prepare('UPDATE item_custody SET is_currently_held = TRUE, released_by = NULL, released_at = NULL WHERE custody_id = ?')
-                    ->execute([$custodyId]);
-            } else {
-                $pdo->prepare('UPDATE item_custody SET is_currently_held = FALSE, released_by = ?, released_at = CURRENT_TIMESTAMP WHERE custody_id = ?')
-                    ->execute([$_SESSION['user_id'], $custodyId]);
-            }
+            $stmt = $pdo->prepare('SELECT report_id FROM item_custody WHERE custody_id = ?');
+            $stmt->execute([$custodyId]);
+            $reportId = $stmt->fetchColumn();
 
-            adminLog($pdo, $action === 'claim_custody' ? 'Released item to claimant' : 'Updated custody record', 'custody', $custodyId);
-            $_SESSION['success'] = $action === 'claim_custody' ? 'Item released to claimant.' : 'Custody record updated.';
+            if ($reportId !== false) {
+                if ($held) {
+                    $pdo->prepare('UPDATE item_custody SET is_currently_held = TRUE, released_by = NULL, released_at = NULL WHERE custody_id = ?')
+                        ->execute([$custodyId]);
+                } else {
+                    $pdo->prepare('UPDATE item_custody SET is_currently_held = FALSE, released_by = ?, released_at = CURRENT_TIMESTAMP WHERE custody_id = ?')
+                        ->execute([$_SESSION['user_id'], $custodyId]);
+
+                    $stmt = $pdo->prepare('SELECT status FROM reports WHERE report_id = ?');
+                    $stmt->execute([$reportId]);
+                    $oldStatus = $stmt->fetchColumn();
+
+                    if ($oldStatus !== false && $oldStatus !== 'Resolved') {
+                        $pdo->prepare("UPDATE reports SET status = 'Resolved' WHERE report_id = ?")->execute([$reportId]);
+                        adminStatusHistory($pdo, (int) $reportId, $oldStatus, 'Resolved', 'Item released from custody');
+                    }
+                }
+
+                adminLog($pdo, $action === 'claim_custody' ? 'Released item to claimant' : 'Updated custody record', 'custody', $custodyId);
+                $_SESSION['success'] = $action === 'claim_custody' ? 'Item released to claimant.' : 'Custody record updated.';
+            }
         }
     }
 

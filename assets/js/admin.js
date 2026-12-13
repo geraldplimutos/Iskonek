@@ -915,6 +915,25 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
+            if (activeCustodyButton) {
+                const data = activeCustodyButton.dataset;
+
+                setText('receiptReference', 'REL-' + String(data.pk || '').padStart(4, '0'));
+                setText('receiptDateIssued', formatDate(getLocalDateValue()));
+                setText('receiptCustodyId', data.custodyId);
+                setText('receiptReportId', data.reportId);
+                setText('receiptItemName', data.itemName);
+                setText('receiptCategory', data.category);
+                setText('receiptDescription', data.description, 'No description provided.');
+                setText('receiptDateReceived', formatDate(data.dateReceived));
+                setText('receiptClaimantName', data.claimedBy);
+                setText('receiptStudentId', data.claimantStudentId);
+                setText('receiptDateClaimed', formatDate(data.dateClaimed));
+                setText('receiptRemarks', data.releaseRemarks, 'Item successfully released.');
+                setText('receiptClaimantSignatureName', data.claimedBy);
+                setText('receiptReceivedBy', data.receivedBy);
+            }
+
             window.print();
         });
 
