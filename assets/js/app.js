@@ -13,6 +13,59 @@ document.addEventListener('click', (event) => {
     bootstrap.Modal.getOrCreateInstance(modalElement).show();
 }, true);
 
+// Item details modal: fill it from the triggering card before it opens.
+document.addEventListener('show.bs.modal', (event) => {
+    if (event.target.id !== 'itemDetailsModal') return;
+
+    const data = (event.relatedTarget || {}).dataset;
+    if (!data) return;
+
+    const value = (key, fallback = '—') => (data[key] || '').trim() || fallback;
+    const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+
+    const image = (data.image || '').trim();
+    const imageEl = document.getElementById('itemDetailImage');
+    const wrapEl = document.getElementById('itemDetailImageWrap');
+    if (imageEl) {
+        if (image) {
+            imageEl.src = image;
+            imageEl.alt = data.name || '';
+            imageEl.classList.remove('d-none');
+            wrapEl.classList.remove('item-image-placeholder');
+            document.getElementById('itemDetailImageIcon').classList.add('d-none');
+            document.getElementById('itemDetailImageText').classList.add('d-none');
+        } else {
+            imageEl.removeAttribute('src');
+            imageEl.classList.add('d-none');
+            wrapEl.classList.add('item-image-placeholder');
+            document.getElementById('itemDetailImageIcon').classList.remove('d-none');
+            document.getElementById('itemDetailImageText').classList.remove('d-none');
+        }
+    }
+
+    const type = (data.type || '').trim();
+    const pill = document.getElementById('itemDetailTypePill');
+    if (pill) {
+        pill.textContent = type;
+        pill.classList.toggle('status-found', type.toLowerCase() === 'found');
+        pill.classList.toggle('status-lost', type.toLowerCase() !== 'found');
+    }
+
+    const categoryEl = document.getElementById('itemDetailCategory');
+    if (categoryEl) {
+        categoryEl.textContent = (data.category || '').trim();
+        categoryEl.classList.toggle('d-none', !(data.category || '').trim());
+    }
+
+    setText('itemDetailName', value('name'));
+    setText('itemDetailDescription', value('description', 'No description provided.'));
+    setText('itemDetailLocation', value('location'));
+    setText('itemDetailDate', value('date'));
+    setText('itemDetailType', value('type'));
+    setText('itemDetailStatus', value('status', 'Active'));
+    setText('itemDetailReporter', value('reporter'));
+});
+
 // Shared frontend JavaScript.
 document.addEventListener('DOMContentLoaded', () => {
     const searchInput = document.getElementById('itemSearch');
@@ -78,6 +131,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     updateResults();
+
+    // Auto-open a report's details when arriving with ?view_report=<id>.
+    const viewReportId = new URLSearchParams(window.location.search).get('view_report');
+    if (viewReportId && typeof bootstrap !== 'undefined') {
+        const trigger = itemGrid.querySelector('[data-bs-target="#itemDetailsModal"][data-report-id="' + CSS.escape(viewReportId) + '"]');
+        const modalElement = document.getElementById('itemDetailsModal');
+        if (trigger && modalElement) {
+            bootstrap.Modal.getOrCreateInstance(modalElement).show(trigger);
+        }
+    }
 });
 
 

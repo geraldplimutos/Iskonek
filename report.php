@@ -49,10 +49,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    $stmt = $pdo->prepare('INSERT INTO reports (user_id, category_id, report_type, item_name, description, date_occurred, location, photo_path, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    $stmt = $pdo->prepare('INSERT INTO reports (user_id, category_id, report_type, item_name, description, date_occurred, location, photo_path, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING report_id');
     $stmt->execute([$_SESSION['user_id'], $categoryId, $type, $itemName, $description, $dateOccurred, $location, $photoPath, 'Active']);
+    $newReportId = (int) $stmt->fetchColumn();
 
     $_SESSION['success'] = 'Your report was submitted successfully.';
+    $_SESSION['new_report_id'] = $newReportId;
     header('Location: report.php');
     exit;
 }
@@ -67,7 +69,8 @@ foreach ($keywordRows as $row) {
 
 $error = $_SESSION['error'] ?? null;
 $success = $_SESSION['success'] ?? null;
-unset($_SESSION['error'], $_SESSION['success']);
+$newReportId = $_SESSION['new_report_id'] ?? null;
+unset($_SESSION['error'], $_SESSION['success'], $_SESSION['new_report_id']);
 
 $pageTitle = 'Report an Item | ISKONEK';
 $activePage = 'report';
@@ -90,7 +93,12 @@ require __DIR__ . '/includes/header.php';
                     <div class="alert alert-danger py-2 small" role="alert"><?= htmlspecialchars($error) ?></div>
                 <?php endif; ?>
                 <?php if ($success): ?>
-                    <div class="alert alert-success py-2 small" role="alert"><?= htmlspecialchars($success) ?></div>
+                    <div class="alert alert-success py-2 small d-flex flex-wrap align-items-center gap-2" role="alert">
+                        <span><?= htmlspecialchars($success) ?></span>
+                        <?php if ($newReportId): ?>
+                            <a class="btn btn-sm btn-brand ms-auto" href="browse.php?view_report=<?= (int) $newReportId ?>">View Report</a>
+                        <?php endif; ?>
+                    </div>
                 <?php endif; ?>
 
                 <form action="report.php" method="post" enctype="multipart/form-data" id="reportForm">

@@ -6,15 +6,20 @@ $activePage = 'browse';
 
 $items = $pdo->query("
     SELECT r.report_id AS id, r.item_name AS name, r.description, r.report_type AS status,
+           r.status AS report_status,
            to_char(r.date_occurred, 'FMMonth FMDD, YYYY') AS date,
-           r.location, r.photo_path AS image, c.category_name AS category
+           r.location, r.photo_path AS image, c.category_name AS category,
+           u.full_name AS reporter
     FROM reports r
     JOIN categories c ON c.category_id = r.category_id
+    JOIN users u ON u.user_id = r.user_id
     WHERE r.status = 'Active'
     ORDER BY r.created_at DESC
 ")->fetchAll();
 
 require __DIR__ . '/includes/header.php';
+
+$isLoggedIn = isset($_SESSION['user_id']);
 ?>
 
 <main>
@@ -33,7 +38,7 @@ require __DIR__ . '/includes/header.php';
                     <i class="bi bi-search" aria-hidden="true"></i>
                     <input type="search" id="itemSearch" class="form-control" placeholder="Search item name, location, or description..." aria-label="Search reports">
                 </div>
-                <button type="button" class="btn btn-brand report-button" data-login-required><i class="bi bi-plus-lg me-1"></i> Report an item</button>
+                <a href="report.php" class="btn btn-brand report-button"<?= $isLoggedIn ? '' : ' data-login-required' ?>><i class="bi bi-plus-lg me-1"></i> Report an item</a>
             </div>
 
             <div class="filter-row" role="group" aria-label="Filter reports by status">
@@ -49,7 +54,7 @@ require __DIR__ . '/includes/header.php';
                 </div>
                 <div class="sort-control">
                     <label for="sortItems" class="visually-hidden">Sort reports</label>
-                    <select id="sortItems" class="form-select" data-login-required>
+                    <select id="sortItems" class="form-select"<?= $isLoggedIn ? '' : ' data-login-required' ?>>
                         <option value="newest">Newest first</option>
                         <option value="oldest">Oldest first</option>
                         <option value="az">Name: A to Z</option>
@@ -73,7 +78,7 @@ require __DIR__ . '/includes/header.php';
                 <i class="bi bi-search"></i>
                 <h3>No matching reports</h3>
                 <p>Try another keyword or change the selected filter.</p>
-                <button type="button" class="btn btn-outline-brand" id="clearFilters" data-login-required>Clear filters</button>
+                <button type="button" class="btn btn-outline-brand" id="clearFilters"<?= $isLoggedIn ? '' : ' data-login-required' ?>>Clear filters</button>
             </div>
 
         </div>
