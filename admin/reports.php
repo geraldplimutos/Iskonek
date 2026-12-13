@@ -96,7 +96,7 @@ foreach ($reportRows as $row) {
         'category' => $row['category_name'],
         'location' => $row['location'],
         'date' => $row['date_occurred'],
-        'reporter' => $row['full_name'],
+        'reporter' => $row['reporter'] ?? '',
         'status' => $row['status'],
         'description' => $row['description'],
         'contact' => $row['institutional_email'],
