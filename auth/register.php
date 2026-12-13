@@ -1,50 +1,106 @@
 <?php
-session_start();
-require __DIR__ . '/../config/db.php';
-require __DIR__ . '/../config/mail.php';
+declare(strict_types=1);
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/mail.php';
+
+function signupRedirect(string $path): never
+{
+    header('Location: ' . $path);
+    exit;
+}
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: ../signup.php');
-    exit;
+    signupRedirect('../signup.php');
 }
 
-$fullName = trim(($_POST['first_name'] ?? '') . ' ' . ($_POST['last_name'] ?? ''));
-$email = trim($_POST['institutional_email'] ?? '');
-$password = $_POST['password'] ?? '';
-$confirm = $_POST['confirm_password'] ?? '';
+$studentNumber = strtoupper(trim((string)($_POST['student_number'] ?? '')));
+$email = strtolower(trim((string)($_POST['institutional_email'] ?? '')));
+$firstName = trim((string)($_POST['first_name'] ?? ''));
+$lastName = trim((string)($_POST['last_name'] ?? ''));
+$contact = trim((string)($_POST['contact_number'] ?? ''));
+$program = trim((string)($_POST['program'] ?? ''));
+$section = trim((string)($_POST['section'] ?? ''));
+$password = (string)($_POST['password'] ?? '');
+$confirm = (string)($_POST['confirm_password'] ?? '');
 
-if ($fullName === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 8 || $password !== $confirm) {
-    $_SESSION['error'] = 'Please provide your name, a valid email, and matching passwords of at least 8 characters.';
-    header('Location: ../signup.php');
-    exit;
+$validName = static fn(string $value): bool =>
+    $value !== '' && (bool)preg_match("/^[\\p{L} .'-]+$/u", $value);
+
+if ($studentNumber === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)
+    || !$validName($firstName) || !$validName($lastName)
+    || !preg_match('/^09\\d{9}$/', $contact)
+    || $program === '' || $section === ''
+    || strlen($password) < 8 || $password !== $confirm) {
+    $_SESSION['error'] = 'Please complete all fields with valid information. Passwords must match and contain at least 8 characters.';
+    signupRedirect('../signup.php');
 }
 
-$stmt = $pdo->prepare('SELECT account_status FROM users WHERE LOWER(institutional_email) = LOWER(?)');
-$stmt->execute([$email]);
-$existing = $stmt->fetch();
+try {
+    $lookup = $pdo->prepare(
+        'SELECT user_id, institutional_email, student_number, account_status
+         FROM users
+         WHERE LOWER(institutional_email) = LOWER(?) OR UPPER(student_number) = UPPER(?)
+         LIMIT 1'
+    );
+    $lookup->execute([$email, $studentNumber]);
+    $existing = $lookup->fetch(PDO::FETCH_ASSOC);
 
-if ($existing && $existing['account_status'] === 'Active') {
-    $_SESSION['error'] = 'That email is already registered.';
-    header('Location: ../signup.php');
-    exit;
+    if ($existing && ($existing['account_status'] ?? '') === 'Active') {
+        $_SESSION['error'] = 'That email address or student number is already registered.';
+        signupRedirect('../signup.php');
+    }
+
+    if ($existing) {
+        // Only replace an unverified registration when both identifiers match.
+        if (strtolower((string)$existing['institutional_email']) !== $email
+            || strtoupper((string)$existing['student_number']) !== $studentNumber) {
+            $_SESSION['error'] = 'That email address or student number is already in use.';
+            signupRedirect('../signup.php');
+        }
+    }
+
+    $otp = random_int(100000, 999999);
+    $expiresAt = time() + 600;
+
+    if (!send_otp_email($email, $otp)) {
+        $_SESSION['error'] = 'We could not send the verification email. Check the mail configuration and try again.';
+        signupRedirect('../signup.php');
+    }
+
+    $fullName = trim($firstName . ' ' . $lastName);
+    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+
+    if ($existing) {
+        $save = $pdo->prepare(
+            "UPDATE users
+             SET full_name = ?, password_hash = ?, role = 'Student', account_status = 'Pending',
+                 first_name = ?, last_name = ?, contact = ?, program = ?, section = ?
+             WHERE user_id = ?"
+        );
+        $save->execute([$fullName, $passwordHash, $firstName, $lastName, $contact, $program, $section, $existing['user_id']]);
+    } else {
+        $save = $pdo->prepare(
+            "INSERT INTO users
+             (full_name, institutional_email, password_hash, role, account_status,
+              student_number, first_name, last_name, contact, program, section)
+             VALUES (?, ?, ?, 'Student', 'Pending', ?, ?, ?, ?, ?, ?)"
+        );
+        $save->execute([$fullName, $email, $passwordHash, $studentNumber, $firstName, $lastName, $contact, $program, $section]);
+    }
+
+    $_SESSION['signup_otp'] = (string)$otp;
+    $_SESSION['signup_pending_email'] = $email;
+    $_SESSION['signup_otp_expires'] = $expiresAt;
+    unset($_SESSION['error']);
+
+    signupRedirect('verify.php');
+} catch (PDOException $e) {
+    error_log('ISKONEK registration failed: ' . $e->getMessage());
+    $_SESSION['error'] = 'Registration could not be completed. Please check your information or contact the administrator.';
+    signupRedirect('../signup.php');
 }
-
-if ($existing) {
-    $pdo->prepare('DELETE FROM users WHERE LOWER(institutional_email) = LOWER(?)')->execute([$email]);
-}
-
-$otp = random_int(100000, 999999);
-$_SESSION['otp'] = $otp;
-$_SESSION['pending_email'] = strtolower($email);
-
-if (!send_otp_email($email, $otp)) {
-    $_SESSION['error'] = 'Could not send the verification email. Please try again.';
-    header('Location: ../signup.php');
-    exit;
-}
-
-$stmt = $pdo->prepare("INSERT INTO users (full_name, institutional_email, password_hash, role, account_status) VALUES (?, ?, ?, 'Student', 'Pending')");
-$stmt->execute([$fullName, strtolower($email), password_hash($password, PASSWORD_DEFAULT)]);
-
-header('Location: verify.php');
-exit;

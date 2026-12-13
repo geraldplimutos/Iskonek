@@ -4,7 +4,7 @@ $isLogin = $authType === 'login';
 $error = $_SESSION['error'] ?? null;
 unset($_SESSION['error']);
 ?>
-<section class="auth-card" aria-labelledby="authHeading">
+<section class="auth-card <?= $isLogin ? '' : 'auth-card-wide' ?>" aria-labelledby="authHeading">
     <div class="auth-card-heading">
         <h1 id="authHeading"><?= $isLogin ? 'Log In' : 'Sign-up' ?></h1>
         <?php if (!$isLogin): ?>
