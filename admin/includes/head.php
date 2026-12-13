@@ -1,5 +1,7 @@
 
 <?php
+require_once __DIR__ . '/auth.php';
+
 $pageTitle = $pageTitle ?? 'Admin Dashboard';
 $activePage = $activePage ?? 'dashboard';
 ?>
@@ -21,7 +23,7 @@ $activePage = $activePage ?? 'dashboard';
           rel="stylesheet">
 
     <!-- Admin Stylesheet -->
-    <link rel="stylesheet" href="../assets/css/admin.css">
+    <link rel="stylesheet" href="../assets/css/admin.css?v=3">
 </head>
 
 <body class="admin-body">

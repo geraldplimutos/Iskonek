@@ -2,11 +2,15 @@
 $itemName = $item['name'] ?? 'Untitled item';
 $itemDescription = $item['description'] ?? '';
 $itemStatus = $item['status'] ?? 'Lost';
+$itemReportStatus = $item['report_status'] ?? '';
 $itemDate = $item['date'] ?? '';
 $itemLocation = $item['location'] ?? '';
 $itemImage = $item['image'] ?? null;
 $itemCategory = $item['category'] ?? '';
+$itemReporter = $item['reporter'] ?? '';
+$itemId = $item['id'] ?? '';
 
+$isLoggedIn = isset($_SESSION['user_id']);
 $isBrowsePage = ($activePage ?? '') === 'browse';
 ?>
 <article class="item-card h-100">
@@ -33,7 +37,17 @@ $isBrowsePage = ($activePage ?? '') === 'browse';
         </div>
         <a href="#"
             class="btn btn-item w-100"
-            data-login-required>
+            data-report-id="<?= htmlspecialchars($itemId) ?>"
+            data-name="<?= htmlspecialchars($itemName) ?>"
+            data-type="<?= htmlspecialchars($itemStatus) ?>"
+            data-status="<?= htmlspecialchars($itemReportStatus) ?>"
+            data-category="<?= htmlspecialchars($itemCategory) ?>"
+            data-location="<?= htmlspecialchars($itemLocation) ?>"
+            data-date="<?= htmlspecialchars($itemDate) ?>"
+            data-description="<?= htmlspecialchars($itemDescription) ?>"
+            data-reporter="<?= htmlspecialchars($itemReporter) ?>"
+            data-image="<?= htmlspecialchars($itemImage ?? '') ?>"
+            <?= $isLoggedIn ? 'data-bs-toggle="modal" data-bs-target="#itemDetailsModal"' : 'data-login-required' ?>>
             View item
             <i class="bi bi-arrow-right ms-1"></i>
         </a>

@@ -1,4 +1,3 @@
-
 <?php
 
 // ==========================================
@@ -7,137 +6,87 @@
 
 $pageTitle = 'History & Archive';
 $activePage = 'history';
+$topbarTitle = 'History & Archive';
+$topbarSubtitle = 'Review previously handled and archived lost and found reports.';
 
-// ==========================================
-// SAMPLE HISTORY RECORDS
-// Future database table: report_history
-// ==========================================
+require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/includes/helpers.php';
 
-$historyRecords = [
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = $_POST['action'] ?? '';
+    $reportId = (int) ($_POST['report_id'] ?? 0);
 
-    [
-        'report_id' => 'RPT-0238',
-        'item_name' => 'Black Leather Wallet',
-        'type' => 'Lost',
-        'category' => 'Personal Belongings',
-        'location' => 'PUP Main Building',
-        'date_reported' => '2026-11-20',
-        'date_resolved' => '2026-11-25',
-        'reporter' => 'John Michael Santos',
-        'status' => 'Resolved',
-        'handled_by' => 'Admin Staff',
-        'remarks' => 'Item successfully returned to its owner.'
-    ],
+    if (($action === 'archive_report' || $action === 'restore_report') && $reportId > 0) {
+        adminArchiveReport($pdo, $reportId, $action === 'archive_report');
+        $_SESSION['success'] = $action === 'archive_report' ? 'Report archived.' : 'Report restored.';
+    }
 
-    [
-        'report_id' => 'RPT-0236',
-        'item_name' => 'Blue Water Bottle',
-        'type' => 'Found',
-        'category' => 'Personal Belongings',
-        'location' => 'Library',
-        'date_reported' => '2026-11-18',
-        'date_resolved' => '2026-11-23',
-        'reporter' => 'Maria Clara Reyes',
-        'status' => 'Claimed',
-        'handled_by' => 'Admin Staff',
-        'remarks' => 'Verified claimant and released the item.'
-    ],
+    header('Location: history.php' . (($_POST['view'] ?? '') === 'archive' ? '?view=archive' : ''));
+    exit;
+}
 
-    [
-        'report_id' => 'RPT-0233',
-        'item_name' => 'Black Laptop Charger',
-        'type' => 'Lost',
-        'category' => 'Electronics',
-        'location' => 'Engineering Building',
-        'date_reported' => '2026-11-12',
-        'date_resolved' => '2026-11-19',
-        'reporter' => 'Mark Anthony Cruz',
-        'status' => 'Resolved',
-        'handled_by' => 'Office Staff',
-        'remarks' => 'Lost item was recovered.'
-    ],
+$currentView = $_GET['view'] ?? 'history';
 
-    [
-        'report_id' => 'RPT-0229',
-        'item_name' => 'Student Umbrella',
-        'type' => 'Found',
-        'category' => 'Personal Belongings',
-        'location' => 'Canteen',
-        'date_reported' => '2026-11-08',
-        'date_resolved' => '2026-11-15',
-        'reporter' => 'Angela Mae Garcia',
-        'status' => 'Claimed',
-        'handled_by' => 'Admin Staff',
-        'remarks' => 'Item successfully claimed.'
-    ],
+if (!in_array($currentView, ['history', 'archive'], true)) {
+    $currentView = 'history';
+}
 
-    [
-        'report_id' => 'RPT-0225',
-        'item_name' => 'USB Flash Drive',
-        'type' => 'Lost',
-        'category' => 'Electronics',
-        'location' => 'Computer Laboratory',
-        'date_reported' => '2026-11-01',
-        'date_resolved' => '2026-11-06',
-        'reporter' => 'Daniel Lopez',
-        'status' => 'Resolved',
-        'handled_by' => 'Office Staff',
-        'remarks' => 'Item returned to the reporting student.'
-    ]
+if ($currentView === 'archive') {
+    $rows = $pdo->query(
+        "SELECT r.report_id, r.item_name, r.report_type, r.location, r.created_at,
+                c.category_name, ru.full_name AS reporter,
+                sh.changed_at AS handled_at, cu.full_name AS handled_by, sh.remarks
+         FROM reports r
+         JOIN categories c ON c.category_id = r.category_id
+         JOIN users ru ON ru.user_id = r.user_id
+         LEFT JOIN LATERAL (
+             SELECT changed_at, changed_by, remarks
+             FROM status_history
+             WHERE report_id = r.report_id
+             ORDER BY history_id DESC
+             LIMIT 1
+         ) sh ON TRUE
+         LEFT JOIN users cu ON cu.user_id = sh.changed_by
+         WHERE r.status = 'Archived'
+         ORDER BY r.report_id DESC"
+    )->fetchAll();
+} else {
+    $rows = $pdo->query(
+        "SELECT sh.report_id, sh.new_status, sh.changed_at AS handled_at, sh.remarks,
+                r.item_name, r.report_type, r.location, r.created_at,
+                c.category_name, ru.full_name AS reporter, cu.full_name AS handled_by
+         FROM status_history sh
+         JOIN reports r ON r.report_id = sh.report_id
+         JOIN categories c ON c.category_id = r.category_id
+         JOIN users ru ON ru.user_id = r.user_id
+         JOIN users cu ON cu.user_id = sh.changed_by
+         WHERE r.status <> 'Archived'
+         ORDER BY sh.history_id DESC"
+    )->fetchAll();
+}
 
-];
+$records = [];
 
+foreach ($rows as $row) {
+    $handled = $row['handled_at'] ? date('Y-m-d', strtotime($row['handled_at'])) : '';
 
-// ==========================================
-// SAMPLE ARCHIVED RECORDS
-// Future database table: archived_reports
-// ==========================================
-
-$archivedRecords = [
-
-    [
-        'report_id' => 'RPT-0218',
-        'item_name' => 'Red Pencil Case',
-        'type' => 'Lost',
-        'category' => 'School Supplies',
-        'location' => 'Classroom 204',
-        'date_reported' => '2026-10-15',
-        'date_archived' => '2026-11-01',
-        'reporter' => 'Patrick Mendoza',
-        'status' => 'Archived',
-        'handled_by' => 'Admin Staff',
-        'remarks' => 'Archived after administrative review.'
-    ],
-
-    [
-        'report_id' => 'RPT-0215',
-        'item_name' => 'White Earphones',
-        'type' => 'Found',
-        'category' => 'Electronics',
-        'location' => 'University Gym',
-        'date_reported' => '2026-10-10',
-        'date_archived' => '2026-10-28',
-        'reporter' => 'Sofia Ramirez',
-        'status' => 'Archived',
-        'handled_by' => 'Office Staff',
-        'remarks' => 'Record retained for reference.'
-    ],
-
-    [
-        'report_id' => 'RPT-0209',
-        'item_name' => 'Gray Backpack',
-        'type' => 'Lost',
-        'category' => 'Bags',
-        'location' => 'PUP Main Building',
-        'date_reported' => '2026-09-28',
-        'date_archived' => '2026-10-20',
-        'reporter' => 'Kevin Flores',
-        'status' => 'Archived',
-        'handled_by' => 'Admin Staff',
-        'remarks' => 'Report archived after review.'
-    ]
-
-];
+    $records[] = [
+        'pk' => $row['report_id'],
+        'report_id' => adminCode('RPT', $row['report_id']),
+        'item_name' => $row['item_name'],
+        'type' => $row['report_type'],
+        'category' => $row['category_name'],
+        'location' => $row['location'],
+        'reporter' => $row['reporter'],
+        'date_reported' => date('Y-m-d', strtotime($row['created_at'])),
+        'date_resolved' => $handled,
+        'date_archived' => $handled,
+        'status' => $currentView === 'archive' ? 'Archived' : $row['new_status'],
+        'handled_by' => $row['handled_by'] ?? '',
+        'remarks' => $row['remarks'] ?? ''
+    ];
+}
 
 
 // ==========================================
@@ -158,20 +107,20 @@ function historyFormatDate($date)
     return date('M d, Y', strtotime($date));
 }
 
+function historyStatusClass($status)
+{
+    return match (adminNormalizeReportStatus($status)) {
+        'Resolved' => 'bg-primary-subtle text-primary',
+        'In Custody' => 'bg-warning-subtle text-warning',
+        'Active' => 'bg-danger-subtle text-danger',
+        default => 'bg-secondary-subtle text-secondary'
+    };
+}
+
 
 // ==========================================
 // VIEW AND FILTERS
 // ==========================================
-
-$currentView = $_GET['view'] ?? 'history';
-
-if (!in_array($currentView, ['history', 'archive'], true)) {
-    $currentView = 'history';
-}
-
-$records = $currentView === 'archive'
-    ? $archivedRecords
-    : $historyRecords;
 
 $search = trim($_GET['search'] ?? '');
 $statusFilter = trim($_GET['status'] ?? '');
@@ -195,7 +144,7 @@ $filteredRecords = array_filter($records, function ($record) use (
         $record['reporter'] ?? '', $record['location'] ?? ''
     ]);
     $matchesSearch = $search === '' || stripos($searchableText, $search) !== false;
-    $matchesStatus = $statusFilter === '' || ($record['status'] ?? '') === $statusFilter;
+    $matchesStatus = $statusFilter === '' || adminNormalizeReportStatus($record['status'] ?? '') === adminNormalizeReportStatus($statusFilter);
     $matchesCategory = $categoryFilter === '' || ($record['category'] ?? '') === $categoryFilter;
     $recordDate = $record[$dateField] ?? '';
     $matchesFrom = $dateFrom === '' || ($recordDate !== '' && $recordDate >= $dateFrom);
@@ -208,14 +157,10 @@ $filteredRecords = array_filter($records, function ($record) use (
 // SUMMARY COUNTS
 // ==========================================
 
-$totalHistory = count($historyRecords);
-$totalArchived = count($archivedRecords);
-$totalClaimed = count(array_filter($historyRecords, fn($record) =>
-    $record['status'] === 'Claimed'
-));
-$totalResolved = count(array_filter($historyRecords, fn($record) =>
-    $record['status'] === 'Resolved'
-));
+$totalHistory = (int) $pdo->query('SELECT COUNT(*) FROM status_history')->fetchColumn();
+$totalArchived = (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE status = 'Archived'")->fetchColumn();
+$totalResolved = (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE status IN ('Resolved', 'Completed')")->fetchColumn();
+$totalClaimed = (int) $pdo->query('SELECT COUNT(*) FROM item_custody WHERE is_currently_held = FALSE')->fetchColumn();
 
 
 // ==========================================
@@ -235,6 +180,8 @@ require __DIR__ . '/includes/head.php';
         <?php require __DIR__ . '/includes/topbar.php'; ?>
 
         <main class="admin-content">
+
+            <?php adminFlash(); ?>
 
             <!-- PAGE HEADER -->
             <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
@@ -409,15 +356,7 @@ require __DIR__ . '/includes/head.php';
                                 <option value="">All Categories</option>
 
                                 <?php
-                                $categories = [
-                                    'Electronics',
-                                    'Personal Belongings',
-                                    'Identification',
-                                    'School Supplies',
-                                    'Bags',
-                                    'Accessories',
-                                    'Others'
-                                ];
+                                $categories = $pdo->query('SELECT category_name FROM categories ORDER BY category_name')->fetchAll(PDO::FETCH_COLUMN);
 
                                 foreach ($categories as $category):
                                 ?>
@@ -448,12 +387,16 @@ require __DIR__ . '/includes/head.php';
 
                                 <?php if ($currentView === 'history'): ?>
 
-                                    <option value="Claimed" <?= $statusFilter === 'Claimed' ? 'selected' : '' ?>>
-                                        Claimed
-                                    </option>
-
                                     <option value="Resolved" <?= $statusFilter === 'Resolved' ? 'selected' : '' ?>>
                                         Resolved
+                                    </option>
+
+                                    <option value="In Custody" <?= $statusFilter === 'In Custody' ? 'selected' : '' ?>>
+                                        At FaMO
+                                    </option>
+
+                                    <option value="Active" <?= $statusFilter === 'Active' ? 'selected' : '' ?>>
+                                        Active
                                     </option>
 
                                 <?php else: ?>
@@ -598,25 +541,9 @@ require __DIR__ . '/includes/head.php';
 
                                             <td>
 
-                                                <?php if ($record['status'] === 'Claimed'): ?>
-
-                                                    <span class="badge bg-success-subtle text-success">
-                                                        Claimed
-                                                    </span>
-
-                                                <?php elseif ($record['status'] === 'Resolved'): ?>
-
-                                                    <span class="badge bg-primary-subtle text-primary">
-                                                        Resolved
-                                                    </span>
-
-                                                <?php else: ?>
-
-                                                    <span class="badge bg-secondary-subtle text-secondary">
-                                                        Archived
-                                                    </span>
-
-                                                <?php endif; ?>
+                                                <span class="badge <?= historyStatusClass($record['status']) ?>">
+                                                    <?= historyEscape(adminStatusLabel($record['status'])) ?>
+                                                </span>
 
                                             </td>
 
@@ -643,7 +570,7 @@ require __DIR__ . '/includes/head.php';
                     ? $record['date_archived']
                     : $record['date_resolved']
             ) ?>"
-            data-status="<?= historyEscape($record['status']) ?>"
+            data-status="<?= historyEscape(adminStatusLabel($record['status'])) ?>"
             data-handled-by="<?= historyEscape($record['handled_by']) ?>"
             data-remarks="<?= historyEscape($record['remarks']) ?>"
         >
@@ -657,6 +584,8 @@ require __DIR__ . '/includes/head.php';
                 type="button"
                 class="btn btn-sm btn-outline-warning archive-history-btn"
                 title="Archive Record"
+                data-pk="<?= historyEscape($record['pk']) ?>"
+                data-id="<?= historyEscape($record['report_id']) ?>"
             >
                 <i class="bi bi-archive"></i>
             </button>
@@ -668,6 +597,8 @@ require __DIR__ . '/includes/head.php';
                 type="button"
                 class="btn btn-sm btn-outline-success restore-history-btn"
                 title="Restore Record"
+                data-pk="<?= historyEscape($record['pk']) ?>"
+                data-id="<?= historyEscape($record['report_id']) ?>"
             >
                 <i class="bi bi-arrow-counterclockwise"></i>
             </button>

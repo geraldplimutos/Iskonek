@@ -2,6 +2,9 @@
 <?php
 $topbarTitle = $topbarTitle ?? $pageTitle ?? 'Dashboard';
 $topbarSubtitle = $topbarSubtitle ?? 'Welcome to ISKONEK Administration.';
+$adminUnreadCount = function_exists('adminUnreadNotificationCount') ? adminUnreadNotificationCount($pdo) : 0;
+$adminDisplayName = $_SESSION['full_name'] ?? 'Administrator';
+$adminInitial = function_exists('mb_substr') ? mb_strtoupper(mb_substr($adminDisplayName, 0, 1)) : strtoupper(substr($adminDisplayName, 0, 1));
 ?>
 
 <header class="admin-topbar">
@@ -24,22 +27,25 @@ $topbarSubtitle = $topbarSubtitle ?? 'Welcome to ISKONEK Administration.';
 
     <div class="topbar-right">
 
-        <button class="topbar-icon-button"
-                type="button"
-                title="Notifications"
-                aria-label="Notifications">
+        <a class="topbar-icon-button position-relative"
+           href="notifications.php"
+           title="Notifications"
+           aria-label="Notifications<?= $adminUnreadCount > 0 ? ', ' . $adminUnreadCount . ' unread' : '' ?>">
             <i class="bi bi-bell"></i>
-            <span class="notification-indicator"></span>
-        </button>
+            <?php if ($adminUnreadCount > 0): ?>
+                <span class="notification-indicator" aria-hidden="true"></span>
+                <span class="visually-hidden"><?= $adminUnreadCount ?> unread notifications</span>
+            <?php endif; ?>
+        </a>
 
         <div class="topbar-divider"></div>
 
         <div class="topbar-profile">
-            <div class="topbar-avatar">A</div>
+            <div class="topbar-avatar"><?= adminEscape($adminInitial) ?></div>
 
             <div class="topbar-profile-info">
-                <strong>Administrator</strong>
-                <small>System Admin</small>
+                <strong><?= adminEscape($adminDisplayName) ?></strong>
+                <small>Administrator</small>
             </div>
         </div>
 

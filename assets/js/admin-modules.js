@@ -14,9 +14,8 @@
         catch { return fallback; }
     };
     const writeStore = (key, value) => localStorage.setItem(key, JSON.stringify(value));
-    const closeModal = element => window.bootstrap?.Modal.getInstance(element)?.hide();
 
-    // Users: search/filter, profile editing and client-side account status toggle.
+    // Users: search/filter and profile editing (forms post to users.php).
     const usersBody = $('#usersTableBody');
     if (usersBody) {
         const search = $('#userSearch'), role = $('#userRoleFilter'), status = $('#userStatusFilter');
@@ -37,140 +36,63 @@
         });
         usersBody.addEventListener('click', event => {
             const view = event.target.closest('.user-view-btn');
-            const toggle = event.target.closest('.user-toggle-btn');
-            if (view) {
-                const d = view.dataset;
-                $('#userId').value = d.userId || '';
-                $('#userName').value = d.name || '';
-                $('#userEmail').value = d.email || '';
-                $('#userStudentId').value = d.studentId || '';
-                $('#userRole').value = d.role || 'Student';
-                $('#userStatus').value = d.status || 'Active';
-                text($('.modal-title', $('#userModal')), 'Edit User');
-            }
-            if (toggle) {
-                const row = toggle.closest('[data-user-row]');
-                const badge = $('.user-status', row);
-                const next = row.dataset.status === 'Active' ? 'Inactive' : 'Active';
-                row.dataset.status = next; badge.textContent = next;
-                badge.className = `badge user-status ${next === 'Active' ? 'text-bg-success' : 'text-bg-secondary'}`;
-                const viewButton = $('.user-view-btn', row);
-                if (viewButton) viewButton.dataset.status = next;
-                apply();
-            }
-        });
-        $('#userForm')?.addEventListener('submit', event => {
-            event.preventDefault();
-            const id = $('#userId').value;
-            let row = id ? $(`[data-user-row][data-user-id="${CSS.escape(id)}"]`, usersBody) : null;
-            const name = $('#userName').value.trim(), email = $('#userEmail').value.trim();
-            const studentId = $('#userStudentId').value.trim(), newRole = $('#userRole').value, newStatus = $('#userStatus').value;
-            if (!name || !email) return;
-            if (!row) {
-                row = document.createElement('tr');
-                row.dataset.userRow = ''; row.dataset.userId = `USR-${Date.now()}`;
-                row.innerHTML = '<td></td><td></td><td></td><td></td><td><span class="badge user-status"></span></td><td class="text-end"><button class="btn btn-sm btn-outline-primary user-view-btn" data-bs-toggle="modal" data-bs-target="#userModal"><i class="bi bi-pencil"></i></button> <button class="btn btn-sm btn-outline-secondary user-toggle-btn"><i class="bi bi-person-check"></i></button></td>';
-                usersBody.prepend(row);
-            }
-            const cells = row.cells;
-            cells[0].innerHTML = '';
-            const nameEl = document.createElement('div'); nameEl.className = 'fw-semibold'; nameEl.textContent = name;
-            const emailEl = document.createElement('small'); emailEl.className = 'text-muted'; emailEl.textContent = email;
-            cells[0].append(nameEl, emailEl); cells[1].textContent = studentId || '—';
-            cells[2].textContent = newRole; row.dataset.role = newRole; row.dataset.status = newStatus;
-            const badge = $('.user-status', row); badge.textContent = newStatus;
-            badge.className = `badge user-status ${newStatus === 'Active' ? 'text-bg-success' : 'text-bg-secondary'}`;
-            const button = $('.user-view-btn', row);
-            Object.assign(button.dataset, { userId: row.dataset.userId, name, email, studentId, role: newRole, status: newStatus });
-            closeModal($('#userModal')); apply();
+            if (!view) return;
+            const d = view.dataset;
+            $('#userId').value = d.userId || '';
+            $('#userName').value = d.name || '';
+            $('#userEmail').value = d.email || '';
+            $('#userRole').value = d.role || 'Student';
+            $('#userStatus').value = d.status || 'Active';
+            text($('.modal-title', $('#userModal')), 'Edit User');
         });
     }
 
-    // Notifications: search/filter, edit sample announcement, publish state and read marker.
+    // Notifications: search/filter and editing (forms post to notifications.php).
     const notificationsBody = $('#notificationsTableBody');
     if (notificationsBody) {
-        const search = $('#notificationSearch'), status = $('#notificationStatusFilter'), audience = $('#notificationAudienceFilter');
+        const search = $('#notificationSearch'), status = $('#notificationStatusFilter');
         const apply = () => {
             let visible = 0;
             $$('[data-notification-row]', notificationsBody).forEach(row => {
                 const match = row.textContent.toLowerCase().includes((search?.value || '').toLowerCase())
-                    && (!status?.value || row.dataset.status === status.value)
-                    && (!audience?.value || row.dataset.audience === audience.value);
+                    && (!status?.value || row.dataset.status === status.value);
                 row.hidden = !match; if (match) visible++;
             });
             text($('#notificationResultCount'), `Showing ${visible} notifications`);
         };
-        [search, status, audience].forEach(el => el?.addEventListener('input', apply));
+        [search, status].forEach(el => el?.addEventListener('input', apply));
         $('#newNotificationBtn')?.addEventListener('click', () => {
             $('#notificationForm')?.reset();
-            $('#notificationForm').dataset.rowIndex = '';
-            text($('.modal-title', $('#notificationModal')), 'Create Announcement');
+            text($('.modal-title', $('#notificationModal')), 'New Notification');
         });
         notificationsBody.addEventListener('click', event => {
             const edit = event.target.closest('.notification-edit-btn');
-            const toggle = event.target.closest('.notification-toggle-btn');
-            const read = event.target.closest('.notification-read-btn');
-            if (edit) {
-                const d = edit.dataset;
-                $('#notificationTitle').value = d.title || '';
-                $('#notificationMessage').value = d.message || '';
-                $('#notificationAudience').value = d.audience || 'All Users';
-                $('#notificationType').value = d.type || 'Announcement';
-                $('#notificationForm').dataset.rowIndex = [...notificationsBody.rows].indexOf(edit.closest('tr'));
-                text($('.modal-title', $('#notificationModal')), 'Edit Announcement');
-            }
-            if (toggle) {
-                const row = toggle.closest('[data-notification-row]');
-                const next = row.dataset.status === 'Published' ? 'Draft' : 'Published';
-                row.dataset.status = next; const badge = $('.notification-status', row);
-                badge.textContent = next; badge.className = `badge notification-status ${next === 'Published' ? 'text-bg-success' : 'text-bg-secondary'}`;
-                const button = $('.notification-edit-btn', row); if (button) button.dataset.status = next;
-                apply();
-            }
-            if (read) {
-                read.classList.toggle('btn-outline-success'); read.classList.toggle('btn-success');
-                read.title = read.classList.contains('btn-success') ? 'Marked as read' : 'Mark as read';
-            }
-        });
-        $('#notificationForm')?.addEventListener('submit', event => {
-            event.preventDefault();
-            const index = $('#notificationForm').dataset.rowIndex;
-            let row = index === '' ? null : notificationsBody.rows[Number(index)];
-            const title = $('#notificationTitle').value.trim(), message = $('#notificationMessage').value.trim();
-            const aud = $('#notificationAudience').value, type = $('#notificationType').value;
-            if (!title || !message) return;
-            if (!row) {
-                row = document.createElement('tr'); row.dataset.notificationRow = ''; row.dataset.status = 'Draft';
-                row.innerHTML = '<td></td><td></td><td></td><td></td><td><span class="badge text-bg-secondary notification-status">Draft</span></td><td class="text-end"><button class="btn btn-sm btn-outline-primary notification-edit-btn" data-bs-toggle="modal" data-bs-target="#notificationModal"><i class="bi bi-pencil"></i></button> <button class="btn btn-sm btn-outline-secondary notification-toggle-btn"><i class="bi bi-arrow-repeat"></i></button> <button class="btn btn-sm btn-outline-success notification-read-btn"><i class="bi bi-envelope-open"></i></button></td>';
-                notificationsBody.prepend(row);
-            }
-            row.cells[0].innerHTML = '';
-            const titleEl = document.createElement('div'); titleEl.className = 'fw-semibold'; titleEl.textContent = title;
-            const messageEl = document.createElement('small'); messageEl.className = 'text-muted'; messageEl.textContent = message;
-            row.cells[0].append(titleEl, messageEl); row.cells[1].textContent = aud; row.cells[2].textContent = type;
-            row.dataset.audience = aud; row.dataset.status = row.dataset.status || 'Draft';
-            const button = $('.notification-edit-btn', row); Object.assign(button.dataset, { title, message, audience: aud, type, status: row.dataset.status });
-            closeModal($('#notificationModal')); apply();
+            if (!edit) return;
+            const d = edit.dataset;
+            $('#notificationId').value = d.notificationId || '';
+            $('#notificationUserId').value = d.userId || '';
+            $('#notificationMessage').value = d.message || '';
+            $('#notificationReportId').value = d.reportId || '';
+            text($('.modal-title', $('#notificationModal')), 'Edit Notification');
         });
     }
 
-    // Settings: browser-local prototype persistence; backend must enforce security settings.
+    // Settings: interface preferences persist in the browser; the admin profile + password post to the backend.
     const settingsForm = $('#adminSettingsForm');
     if (settingsForm) {
         const key = 'iskonek_admin_settings_v1';
+        const isLocalField = id => id && !id.startsWith('admin');
         const saved = readStore(key, null);
         if (saved) Object.entries(saved).forEach(([id, value]) => {
+            if (!isLocalField(id)) return;
             const field = document.getElementById(id); if (field) field.type === 'checkbox' ? field.checked = Boolean(value) : field.value = value;
         });
-        settingsForm.addEventListener('submit', event => {
-            event.preventDefault();
+        settingsForm.addEventListener('submit', () => {
             const values = {};
             $$('input, textarea, select', settingsForm).forEach(field => {
-                if (field.id) values[field.id] = field.type === 'checkbox' ? field.checked : field.value;
+                if (isLocalField(field.id)) values[field.id] = field.type === 'checkbox' ? field.checked : field.value;
             });
             writeStore(key, values);
-            const button = $('button[type="submit"]', settingsForm);
-            if (button) { const original = button.innerHTML; button.innerHTML = '<i class="bi bi-check2 me-1"></i>Saved locally'; button.disabled = true; setTimeout(() => { button.innerHTML = original; button.disabled = false; }, 1600); }
         });
     }
 
@@ -191,3 +113,32 @@
         $('#clearActivityFilters')?.addEventListener('click', () => { search.value = ''; category.value = ''; apply(); });
     }
 })();
+
+
+// User management: require an initial password only when creating a new account.
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('userForm');
+    if (!form) return;
+    const password = document.getElementById('userPassword');
+    const title = document.getElementById('userModalTitle');
+    const save = document.getElementById('userSaveBtn');
+    const help = document.getElementById('userPasswordHelp');
+    const reset = () => {
+        form.reset();
+        document.getElementById('userId').value = '';
+        password.required = true;
+        title.textContent = 'Add User';
+        save.textContent = 'Create Account';
+        help.textContent = 'Required for a new account (at least 8 characters). The new administrator signs in with this email and password.';
+    };
+    document.getElementById('addUserBtn')?.addEventListener('click', reset);
+    document.querySelectorAll('.user-view-btn').forEach(button => {
+        button.addEventListener('click', () => {
+            password.required = false;
+            password.value = '';
+            title.textContent = 'Edit User';
+            save.textContent = 'Save Changes';
+            help.textContent = 'Leave blank to keep the current password. Enter at least 8 characters to reset it.';
+        });
+    });
+});

@@ -313,6 +313,10 @@ body.admin-body {
     font-size: 17px;
 }
 
+.topbar-icon-button {
+    text-decoration: none;
+}
+
 .topbar-icon-button:hover {
     color: var(--admin-maroon);
     background: #faf2f2;
@@ -1196,6 +1200,104 @@ body.admin-body {
     color: #999;
 }
 
+
+/* =========================================
+   ADD CUSTODY — REPORT PICKER
+========================================= */
+
+.custody-report-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    max-height: 340px;
+    overflow-y: auto;
+    padding: 2px;
+}
+
+.custody-report-card {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 2px solid var(--admin-border);
+    border-radius: 12px;
+    background: #fff;
+    text-align: left;
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.custody-report-card:hover {
+    border-color: var(--admin-maroon);
+}
+
+.custody-report-card.is-selected {
+    border-color: var(--admin-maroon);
+    box-shadow: 0 0 0 3px rgba(128, 0, 0, .15);
+}
+
+.custody-report-thumb {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 105px;
+    overflow: hidden;
+    background: #f2efec;
+    color: #aaa19b;
+    font-size: 1.6rem;
+}
+
+.custody-report-thumb img {
+    width: 56px;
+    height: 56px;
+    object-fit: cover;
+}
+
+.custody-report-thumb .status-pill {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 3px 9px;
+    border-radius: 20px;
+    font-size: .62rem;
+    font-weight: 800;
+}
+
+.custody-report-thumb .status-lost { color: #7b0000; background: #fff0ed; }
+.custody-report-thumb .status-found { color: #17643d; background: #e8f7ee; }
+
+.custody-report-info {
+    display: block;
+    padding: 9px 11px;
+}
+
+.custody-report-title {
+    display: block;
+    color: var(--admin-text);
+    font-size: .82rem;
+    font-weight: 800;
+}
+
+.custody-report-cat {
+    display: block;
+    margin: 2px 0;
+    color: var(--admin-maroon);
+    font-size: .6rem;
+    font-weight: 800;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+}
+
+.custody-report-loc {
+    display: block;
+    color: var(--admin-muted);
+    font-size: .68rem;
+}
+
+.custody-report-loc i {
+    color: var(--admin-maroon);
+}
 
 /* ==========================================
    CUSTODY RELEASE RECEIPT

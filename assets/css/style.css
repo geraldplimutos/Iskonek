@@ -285,3 +285,12 @@ body:has(.auth-page) { margin: 0; overflow: hidden; }
     .auth-card-heading h1 { font-size: 1.4rem; margin-bottom: 8px; }
     .auth-footer, .auth-switch { margin-top: 8px; }
 }
+
+/* Report submission */
+.report-panel {
+    max-width: 720px; margin: 0 auto; padding: clamp(20px, 3vw, 34px);
+    border: 1px solid var(--line); border-radius: 18px; background: var(--surface);
+    box-shadow: 0 14px 34px rgba(35,20,15,.07);
+}
+.report-panel .filter-chip { cursor: pointer; }
+.report-panel .filter-row { margin: 0; }

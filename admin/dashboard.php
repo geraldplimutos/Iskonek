@@ -7,123 +7,100 @@ $activePage = 'dashboard';
 $topbarTitle = 'Dashboard';
 $topbarSubtitle = 'Monitor and manage ISKONEK lost and found activities.';
 
-/*
-|--------------------------------------------------------------------------
-| TEMPORARY DASHBOARD DATA
-|--------------------------------------------------------------------------
-| These values will eventually come from MySQL queries.
-| Keep data retrieval separate from the presentation.
-*/
+require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/includes/helpers.php';
+
+$counts = $pdo->query(
+    "SELECT
+        COUNT(*) AS total,
+        COUNT(*) FILTER (WHERE status IN ('Active', 'Open')) AS active,
+        COUNT(*) FILTER (WHERE status = 'In Custody') AS in_custody,
+        COUNT(*) FILTER (WHERE status IN ('Resolved', 'Completed')) AS resolved
+     FROM reports"
+)->fetch();
 
 $statistics = [
     [
         'label' => 'Total Reports',
-        'value' => 248,
+        'value' => (int) $counts['total'],
         'icon' => 'bi-clipboard-data',
         'color' => 'maroon',
         'description' => 'All submitted reports'
     ],
     [
-        'label' => 'Pending Reports',
-        'value' => 18,
+        'label' => 'Active Reports',
+        'value' => (int) $counts['active'],
         'icon' => 'bi-hourglass-split',
         'color' => 'yellow',
-        'description' => 'Awaiting review'
+        'description' => 'Currently ongoing'
     ],
     [
-        'label' => 'Items in Custody',
-        'value' => 32,
+        'label' => 'Items at FaMO',
+        'value' => (int) $counts['in_custody'],
         'icon' => 'bi-box-seam',
         'color' => 'blue',
         'description' => 'Currently stored items'
     ],
     [
-        'label' => 'Returned Items',
-        'value' => 156,
+        'label' => 'Resolved Reports',
+        'value' => (int) $counts['resolved'],
         'icon' => 'bi-check-circle',
         'color' => 'green',
-        'description' => 'Successfully claimed'
+        'description' => 'Successfully resolved'
     ]
 ];
 
-$recentReports = [
-    [
-        'id' => 'RPT-0248',
-        'item' => 'Black Wireless Earbuds',
-        'type' => 'Found',
-        'category' => 'Electronics',
-        'location' => 'Library',
-        'date' => 'Dec 12, 2026',
-        'status' => 'Pending'
-    ],
-    [
-        'id' => 'RPT-0247',
-        'item' => 'Student ID Holder',
-        'type' => 'Lost',
-        'category' => 'Personal Items',
-        'location' => 'Main Building',
-        'date' => 'Dec 12, 2026',
-        'status' => 'Approved'
-    ],
-    [
-        'id' => 'RPT-0246',
-        'item' => 'Blue Water Bottle',
-        'type' => 'Found',
-        'category' => 'Accessories',
-        'location' => 'NALLRC',
-        'date' => 'Dec 11, 2026',
-        'status' => 'Pending'
-    ],
-    [
-        'id' => 'RPT-0245',
-        'item' => 'Scientific Calculator',
-        'type' => 'Lost',
-        'category' => 'Electronics',
-        'location' => 'Engineering Building',
-        'date' => 'Dec 11, 2026',
-        'status' => 'Rejected'
-    ],
-    [
-        'id' => 'RPT-0244',
-        'item' => 'Black Wallet',
-        'type' => 'Found',
-        'category' => 'Personal Items',
-        'location' => 'Canteen',
-        'date' => 'Dec 10, 2026',
-        'status' => 'Approved'
-    ]
-];
+$typeCounts = ['Lost' => 0, 'Found' => 0];
 
-$recentActivities = [
-    [
-        'icon' => 'bi-check-circle-fill',
-        'color' => 'green',
-        'title' => 'Report approved',
-        'description' => 'Student ID Holder was approved.',
-        'time' => '10 minutes ago'
-    ],
-    [
-        'icon' => 'bi-plus-circle-fill',
+foreach ($pdo->query("SELECT report_type, COUNT(*) AS total FROM reports GROUP BY report_type") as $row) {
+    if (isset($typeCounts[$row['report_type']])) {
+        $typeCounts[$row['report_type']] = (int) $row['total'];
+    }
+}
+
+$typeTotal = max(1, $typeCounts['Lost'] + $typeCounts['Found']);
+$lostPercent = round($typeCounts['Lost'] / $typeTotal * 100, 2);
+$foundPercent = round(100 - $lostPercent, 2);
+
+$recentReports = [];
+
+$recentReportRows = $pdo->query(
+    "SELECT r.report_id, r.item_name, r.report_type, r.location, r.date_occurred, r.status
+     FROM reports r
+     ORDER BY r.report_id DESC
+     LIMIT 5"
+)->fetchAll();
+
+foreach ($recentReportRows as $row) {
+    $recentReports[] = [
+        'id' => adminCode('RPT', $row['report_id']),
+        'item' => $row['item_name'],
+        'type' => $row['report_type'],
+        'location' => $row['location'],
+        'date' => adminDate($row['date_occurred'], 'M d, Y'),
+        'status' => $row['status']
+    ];
+}
+
+$recentActivities = [];
+
+$recentActivityRows = $pdo->query(
+    "SELECT activity, target_type, target_id, created_at
+     FROM admin_activity_logs
+     ORDER BY log_id DESC
+     LIMIT 4"
+)->fetchAll();
+
+foreach ($recentActivityRows as $row) {
+    $recentActivities[] = [
+        'icon' => 'bi-journal-text',
         'color' => 'blue',
-        'title' => 'New report submitted',
-        'description' => 'Black Wireless Earbuds reported found.',
-        'time' => '35 minutes ago'
-    ],
-    [
-        'icon' => 'bi-box-seam',
-        'color' => 'maroon',
-        'title' => 'Item received',
-        'description' => 'A water bottle was added to custody.',
-        'time' => '1 hour ago'
-    ],
-    [
-        'icon' => 'bi-x-circle-fill',
-        'color' => 'red',
-        'title' => 'Report rejected',
-        'description' => 'Scientific Calculator report was rejected.',
-        'time' => '2 hours ago'
-    ]
-];
+        'title' => $row['activity'],
+        'description' => ucfirst($row['target_type']) . ' #' . $row['target_id'],
+        'time' => adminDate($row['created_at'], 'M d, Y g:i A')
+    ];
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -237,8 +214,8 @@ require __DIR__ . '/includes/head.php';
                                         </td>
 
                                         <td>
-                                            <span class="status-badge <?= strtolower($report['status']) ?>">
-                                                <?= htmlspecialchars($report['status']) ?>
+                                            <span class="status-badge <?= adminStatusClass($report['status']) ?>">
+                                                <?= adminEscape(adminStatusLabel($report['status'])) ?>
                                             </span>
                                         </td>
                                     </tr>
@@ -315,7 +292,7 @@ require __DIR__ . '/includes/head.php';
                     <div class="overview-stat">
                         <span class="overview-dot lost-dot"></span>
                         <div>
-                            <strong>112</strong>
+                            <strong><?= $typeCounts['Lost'] ?></strong>
                             <small>Lost Items</small>
                         </div>
                     </div>
@@ -323,7 +300,7 @@ require __DIR__ . '/includes/head.php';
                     <div class="overview-stat">
                         <span class="overview-dot found-dot"></span>
                         <div>
-                            <strong>136</strong>
+                            <strong><?= $typeCounts['Found'] ?></strong>
                             <small>Found Items</small>
                         </div>
                     </div>
@@ -331,8 +308,8 @@ require __DIR__ . '/includes/head.php';
                 </div>
 
                 <div class="overview-bar progress" role="progressbar" aria-label="Lost and found report distribution">
-                    <div class="overview-bar-lost progress-bar" style="width:45.16%" aria-label="Lost reports"></div>
-                    <div class="overview-bar-found progress-bar" style="width:54.84%" aria-label="Found reports"></div>
+                    <div class="overview-bar-lost progress-bar" style="width:<?= $lostPercent ?>%" aria-label="Lost reports"></div>
+                    <div class="overview-bar-found progress-bar" style="width:<?= $foundPercent ?>%" aria-label="Found reports"></div>
                 </div>
 
                 <div class="overview-legend">
