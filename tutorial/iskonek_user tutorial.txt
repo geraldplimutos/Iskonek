@@ -1,0 +1,11 @@
+STEP 1. Create the user and empty database (run while connected to the default postgres database):
+CREATE USER iskonek_user WITH PASSWORD 'iskonek_pass';
+CREATE DATABASE iskonek_db;
+GRANT CONNECT ON DATABASE iskonek_db TO iskonek_user;
+
+STEP 2. Import your iskonek_db.sql file: Right-click the new iskonek_db → Query Tool → load iskonek_db.sql → click Execute (F5).
+
+STEP 3.Grant table & sequence permissions (run inside iskonek_db right after the import finishes):
+GRANT USAGE ON SCHEMA public TO iskonek_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO iskonek_user;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO iskonek_user;
