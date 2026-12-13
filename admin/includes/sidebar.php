@@ -1,5 +1,6 @@
 
 <?php
+$activePage = $activePage ?? '';
 $navigationGroups = [
     'Overview' => [
         [
