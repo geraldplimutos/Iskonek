@@ -51,6 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($oldStatus !== false && $oldStatus !== 'Resolved') {
                         $pdo->prepare("UPDATE reports SET status = 'Resolved' WHERE report_id = ?")->execute([$reportId]);
                         adminStatusHistory($pdo, (int) $reportId, $oldStatus, 'Resolved', 'Item released from custody');
+                        adminNotify($pdo, (int) $reportId, 'Your reported item has been released. Your report is now resolved.');
                     }
                 }
 

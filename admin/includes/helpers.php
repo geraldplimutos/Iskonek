@@ -29,6 +29,12 @@ if (!function_exists('adminStatusHistory')) {
         $stmt->execute([$reportId, $_SESSION['user_id'], $oldStatus, $newStatus, $remarks]);
     }
 }
+if (!function_exists('adminNotify')) {
+    function adminNotify(PDO $pdo, int $reportId, string $message): void {
+        $stmt = $pdo->prepare('INSERT INTO notifications (user_id, report_id, message) SELECT user_id, report_id, ? FROM reports WHERE report_id = ?');
+        $stmt->execute([$message, $reportId]);
+    }
+}
 if (!function_exists('adminStatusClass')) {
     function adminStatusClass(?string $status): string {
         return match ($status) {
@@ -66,6 +72,7 @@ if (!function_exists('adminArchiveReport')) {
 
         $pdo->prepare('UPDATE reports SET status = ? WHERE report_id = ?')->execute([$newStatus, $reportId]);
         adminStatusHistory($pdo, $reportId, $oldStatus, $newStatus);
+        adminNotify($pdo, $reportId, 'Your report status was updated to ' . $newStatus . '.');
         adminLog($pdo, $activity, 'report', $reportId);
     }
 }

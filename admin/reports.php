@@ -49,6 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($status !== $oldStatus) {
                 adminStatusHistory($pdo, $reportId, $oldStatus, $status);
+                adminNotify($pdo, $reportId, 'Your report status was updated to ' . $status . '.');
             }
 
             adminLog($pdo, 'Updated report', 'report', $reportId);

@@ -34,16 +34,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $photoPath = null;
     if (!empty($_FILES['photo']['name']) && $_FILES['photo']['error'] === UPLOAD_ERR_OK) {
-        $extension = strtolower(pathinfo($_FILES['photo']['name'], PATHINFO_EXTENSION));
-        if (!in_array($extension, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)) {
-            $_SESSION['error'] = 'Only JPG, PNG, GIF, or WEBP photos are allowed.';
+        $maxPhotoSize = 5 * 1024 * 1024;
+        $allowedTypes = [
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/webp' => 'webp',
+        ];
+
+        if ($_FILES['photo']['size'] > $maxPhotoSize) {
+            $_SESSION['error'] = 'The photo must be 5MB or smaller.';
             header('Location: report.php');
             exit;
         }
+
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($_FILES['photo']['tmp_name']);
+        if (!isset($allowedTypes[$mime])) {
+            $_SESSION['error'] = 'Only JPEG, PNG, or WEBP photos are allowed.';
+            header('Location: report.php');
+            exit;
+        }
+
         if (!is_dir(__DIR__ . '/uploads')) {
             mkdir(__DIR__ . '/uploads', 0777, true);
         }
-        $fileName = 'uploads/item_' . uniqid() . '.' . $extension;
+        $fileName = 'uploads/item_' . uniqid() . '.' . $allowedTypes[$mime];
         if (move_uploaded_file($_FILES['photo']['tmp_name'], __DIR__ . '/' . $fileName)) {
             $photoPath = $fileName;
         }
