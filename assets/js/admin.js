@@ -579,6 +579,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // The add-custody form posts natively to item-custody.php (action=add_custody).
 
+    getElement('custodyReportId')?.addEventListener('change', function () {
+        const option = this.selectedOptions[0];
+        if (!option) return;
+
+        const itemName = getElement('custodyItemName');
+        const category = getElement('custodyCategory');
+        const description = getElement('custodyDescription');
+
+        if (itemName) itemName.value = option.dataset.itemName || '';
+        if (category) category.value = option.dataset.category || '';
+        if (description) description.value = option.dataset.description || '';
+    });
+
 
     // ==========================================
     // VIEW CUSTODY DETAILS

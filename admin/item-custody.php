@@ -13,16 +13,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'add_custody') {
         $reportId = adminParseId($_POST['report_id'] ?? '');
 
-        $stmt = $pdo->prepare('SELECT 1 FROM reports WHERE report_id = ?');
+        $stmt = $pdo->prepare('SELECT status FROM reports WHERE report_id = ?');
         $stmt->execute([$reportId]);
+        $oldStatus = $stmt->fetchColumn();
 
-        if ($stmt->fetchColumn()) {
+        if ($oldStatus !== false) {
             $stmt = $pdo->prepare('INSERT INTO item_custody (report_id, received_by) VALUES (?, ?) RETURNING custody_id');
             $stmt->execute([$reportId, $_SESSION['user_id']]);
-            adminLog($pdo, 'Added custody record', 'custody', (int) $stmt->fetchColumn());
+            $custodyId = (int) $stmt->fetchColumn();
+
+            if ($oldStatus !== 'In Custody') {
+                $pdo->prepare("UPDATE reports SET status = 'In Custody' WHERE report_id = ?")->execute([$reportId]);
+                adminStatusHistory($pdo, $reportId, $oldStatus, 'In Custody', 'Item placed in custody');
+            }
+
+            adminLog($pdo, 'Added custody record', 'custody', $custodyId);
             $_SESSION['success'] = 'Custody record added.';
         } else {
-            $_SESSION['error'] = 'Related report not found. Enter a valid report ID.';
+            $_SESSION['error'] = 'Related report not found. Choose a valid report.';
         }
     }
 
@@ -64,6 +72,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Location: item-custody.php');
     exit;
 }
+
+$availableReports = $pdo->query(
+    "SELECT r.report_id, r.item_name, r.description, r.report_type, c.category_name
+     FROM reports r
+     JOIN categories c ON c.category_id = r.category_id
+     WHERE r.status NOT IN ('Resolved', 'Archived')
+       AND NOT EXISTS (
+           SELECT 1 FROM item_custody ic
+           WHERE ic.report_id = r.report_id AND ic.is_currently_held = TRUE
+       )
+     ORDER BY r.report_id DESC"
+)->fetchAll();
+
+$categoryOptions = $pdo->query('SELECT category_name FROM categories ORDER BY category_name')->fetchAll(PDO::FETCH_COLUMN);
 
 $custodyRows = $pdo->query(
     "SELECT ic.custody_id, ic.report_id, ic.received_at, ic.is_currently_held, ic.released_at,

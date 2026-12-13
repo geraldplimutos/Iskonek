@@ -1,4 +1,9 @@
 
+<?php
+$availableReports = $availableReports ?? [];
+$categoryOptions = $categoryOptions ?? [];
+?>
+
 <!-- ADD CUSTODY RECORD MODAL -->
 
 <div
@@ -70,13 +75,9 @@
                                 required
                             >
                                 <option value="">Select Category</option>
-                                <option>Electronics</option>
-                                <option>Personal Belongings</option>
-                                <option>Identification</option>
-                                <option>School Supplies</option>
-                                <option>Bags</option>
-                                <option>Accessories</option>
-                                <option>Others</option>
+                                <?php foreach ($categoryOptions as $category): ?>
+                                    <option><?= custodyEscape($category) ?></option>
+                                <?php endforeach; ?>
                             </select>
                         </div>
 
@@ -109,16 +110,26 @@
                             <label for="custodyReportId" class="form-label fw-semibold">
                                 Report ID
                             </label>
-                            <input
-                                type="text"
-                                class="form-control"
+                            <select
+                                class="form-select"
                                 id="custodyReportId"
                                 name="report_id"
-                                placeholder="e.g. RPT-0247"
                                 required
                             >
+                                <option value="" selected disabled>Select a report</option>
+                                <?php foreach ($availableReports as $report): ?>
+                                    <option
+                                        value="<?= (int) $report['report_id'] ?>"
+                                        data-item-name="<?= custodyEscape($report['item_name']) ?>"
+                                        data-category="<?= custodyEscape($report['category_name']) ?>"
+                                        data-description="<?= custodyEscape($report['description']) ?>"
+                                    >
+                                        #<?= (int) $report['report_id'] ?> - <?= custodyEscape($report['item_name']) ?> (<?= custodyEscape($report['report_type']) ?>)
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
                             <div class="form-text">
-                                Enter the related Found Item report ID, if available.
+                                Only active reports that are not already in custody are listed.
                             </div>
                         </div>
 
