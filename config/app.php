@@ -14,7 +14,13 @@ function url(string $path = ''): string
     return rtrim(BASE_URL, '/') . '/' . ltrim($path, '/');
 }
 
-function e(string $value): string
+function e(mixed $value): string
 {
-    return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
+    // Database fields such as contact, brand, or optional descriptions may be NULL.
+    // Escape scalar values safely and render NULL/non-scalar values as an empty string.
+    if (!is_scalar($value)) {
+        $value = '';
+    }
+
+    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }

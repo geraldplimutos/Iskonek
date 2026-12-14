@@ -4,7 +4,7 @@ $isLogin = $authType === 'login';
 $error = $_SESSION['error'] ?? null;
 unset($_SESSION['error']);
 ?>
-<section class="auth-card" aria-labelledby="authHeading">
+<section class="auth-card <?= $isLogin ? '' : 'auth-card-wide' ?>" aria-labelledby="authHeading">
     <div class="auth-card-heading">
         <h1 id="authHeading"><?= $isLogin ? 'Log In' : 'Sign-up' ?></h1>
         <?php if (!$isLogin): ?>
@@ -18,6 +18,7 @@ unset($_SESSION['error']);
 
     <?php if ($isLogin): ?>
         <form action="auth/login.php" method="post" id="loginForm">
+            <?= csrfField() ?>
             <div class="auth-field">
                 <label for="institutionalEmail">Institutional Email</label>
                 <input class="form-control" type="email" id="institutionalEmail" name="institutional_email"
@@ -30,10 +31,6 @@ unset($_SESSION['error']);
                        placeholder="Password" autocomplete="current-password" required>
             </div>
 
-            <div class="auth-utility">
-                <a href="forgot-password.php">Forgot Password?</a>
-            </div>
-
             <button class="btn auth-submit" type="submit">Log In</button>
         </form>
 
@@ -42,6 +39,7 @@ unset($_SESSION['error']);
         </p>
     <?php else: ?>
         <form action="auth/register.php" method="post" id="signupForm">
+            <?= csrfField() ?>
             <div class="auth-field">
                 <label for="signupStudentNumber">Student Number</label>
                 <input class="form-control" type="text" id="signupStudentNumber" name="student_number"
@@ -89,7 +87,6 @@ unset($_SESSION['error']);
                             <option value="BSBA">BSBA</option>
                             <option value="BSA">BSA</option>
                             <option value="BSED">BSED</option>
-                            <option value="Other">Other</option>
                         </select>
                     </div>
                 </div>

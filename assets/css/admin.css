@@ -7,14 +7,14 @@
 :root {
     --admin-maroon: #800000;
     --admin-maroon-dark: #650000;
-    --admin-yellow: #f4c542;
+    --admin-yellow: #ffd21f;
 
-    --admin-bg: #f6f7f9;
+    --admin-bg: #faf8f6;
     --admin-white: #ffffff;
-    --admin-border: #e9e9ed;
+    --admin-border: #e9e5e2;
 
-    --admin-text: #292929;
-    --admin-muted: #858585;
+    --admin-text: #202124;
+    --admin-muted: #6d7077;
 
     --sidebar-width: 255px;
     --topbar-height: 76px;
@@ -28,7 +28,7 @@ body.admin-body {
     margin: 0;
     background: var(--admin-bg);
     color: var(--admin-text);
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: "DM Sans", sans-serif;
     font-size: 14px;
 }
 
@@ -313,6 +313,10 @@ body.admin-body {
     font-size: 17px;
 }
 
+.topbar-icon-button {
+    text-decoration: none;
+}
+
 .topbar-icon-button:hover {
     color: var(--admin-maroon);
     background: #faf2f2;
@@ -320,15 +324,44 @@ body.admin-body {
 
 .notification-indicator {
     position: absolute;
-    top: 8px;
-    right: 8px;
+    top: -6px;
+    right: -6px;
 
-    width: 7px;
-    height: 7px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
 
-    border: 1px solid #fff;
-    border-radius: 50%;
+    border: 2px solid #fff;
+    border-radius: 9px;
     background: #dc3545;
+    color: #fff;
+
+    font-size: .65rem;
+    font-weight: 700;
+    line-height: 14px;
+    text-align: center;
+}
+
+.notification-menu {
+    width: 340px;
+    max-width: 92vw;
+    border: 1px solid var(--admin-border);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .12);
+    overflow: hidden;
+}
+
+.notification-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 16px;
+    border-left: 3px solid var(--admin-maroon);
+    white-space: normal;
+}
+
+.notification-item small {
+    color: var(--admin-muted);
 }
 
 .topbar-divider {
@@ -446,8 +479,8 @@ body.admin-body {
 }
 
 .stat-icon-blue {
-    background: #e8f1ff;
-    color: #3675c5;
+    background: #efebe8;
+    color: #4a4d52;
 }
 
 .stat-icon-green {
@@ -1051,13 +1084,13 @@ body.admin-body {
 /* Report statuses */
 
 .status-badge.active {
-    background: #eaf2ff;
-    color: #2458a6;
+    background: #fff5d9;
+    color: #8a6500;
 }
 
 .status-badge.in-custody {
-    background: #fff5dc;
-    color: #926600;
+    background: #f5e8e8;
+    color: var(--admin-maroon);
 }
 
 .status-badge.resolved {
@@ -1196,6 +1229,104 @@ body.admin-body {
     color: #999;
 }
 
+
+/* =========================================
+   ADD CUSTODY — REPORT PICKER
+========================================= */
+
+.custody-report-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    max-height: 340px;
+    overflow-y: auto;
+    padding: 2px;
+}
+
+.custody-report-card {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 2px solid var(--admin-border);
+    border-radius: 12px;
+    background: #fff;
+    text-align: left;
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.custody-report-card:hover {
+    border-color: var(--admin-maroon);
+}
+
+.custody-report-card.is-selected {
+    border-color: var(--admin-maroon);
+    box-shadow: 0 0 0 3px rgba(128, 0, 0, .15);
+}
+
+.custody-report-thumb {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 105px;
+    overflow: hidden;
+    background: #f2efec;
+    color: #aaa19b;
+    font-size: 1.6rem;
+}
+
+.custody-report-thumb img {
+    width: 56px;
+    height: 56px;
+    object-fit: cover;
+}
+
+.custody-report-thumb .status-pill {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 3px 9px;
+    border-radius: 20px;
+    font-size: .62rem;
+    font-weight: 800;
+}
+
+.custody-report-thumb .status-lost { color: #7b0000; background: #fff0ed; }
+.custody-report-thumb .status-found { color: #17643d; background: #e8f7ee; }
+
+.custody-report-info {
+    display: block;
+    padding: 9px 11px;
+}
+
+.custody-report-title {
+    display: block;
+    color: var(--admin-text);
+    font-size: .82rem;
+    font-weight: 800;
+}
+
+.custody-report-cat {
+    display: block;
+    margin: 2px 0;
+    color: var(--admin-maroon);
+    font-size: .6rem;
+    font-weight: 800;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+}
+
+.custody-report-loc {
+    display: block;
+    color: var(--admin-muted);
+    font-size: .68rem;
+}
+
+.custody-report-loc i {
+    color: var(--admin-maroon);
+}
 
 /* ==========================================
    CUSTODY RELEASE RECEIPT
@@ -1379,3 +1510,52 @@ body.admin-body {
 
 }
 
+
+/* =========================================
+   BRAND THEME
+   Bootstrap's semantic colours follow the ISKONEK palette, so utilities
+   such as .btn-danger, .text-primary and .bg-primary-subtle match the client side.
+========================================= */
+
+.admin-body {
+    --bs-primary: #800000;
+    --bs-primary-rgb: 128, 0, 0;
+    --bs-danger: #800000;
+    --bs-danger-rgb: 128, 0, 0;
+    --bs-secondary-rgb: 109, 112, 119;
+    --bs-light-rgb: 250, 248, 246;
+    --bs-primary-bg-subtle: #f5e8e8;
+    --bs-danger-bg-subtle: #f5e8e8;
+    --bs-primary-border-subtle: #e6c7c7;
+    --bs-danger-border-subtle: #e6c7c7;
+    --bs-primary-text-emphasis: #650000;
+    --bs-danger-text-emphasis: #650000;
+    --bs-link-color: #800000;
+    --bs-link-hover-color: #650000;
+    --bs-body-color: var(--admin-text);
+    --bs-border-color: var(--admin-border);
+}
+
+.admin-body :is(.btn-primary, .btn-danger) {
+    --bs-btn-bg: #800000;
+    --bs-btn-border-color: #800000;
+    --bs-btn-hover-bg: #650000;
+    --bs-btn-hover-border-color: #650000;
+    --bs-btn-active-bg: #650000;
+    --bs-btn-active-border-color: #650000;
+    --bs-btn-disabled-bg: #800000;
+    --bs-btn-disabled-border-color: #800000;
+    --bs-btn-focus-shadow-rgb: 128, 0, 0;
+}
+
+.admin-body :is(.btn-outline-primary, .btn-outline-danger) {
+    --bs-btn-color: #800000;
+    --bs-btn-border-color: #800000;
+    --bs-btn-hover-bg: #800000;
+    --bs-btn-hover-border-color: #800000;
+    --bs-btn-active-bg: #650000;
+    --bs-btn-active-border-color: #650000;
+    --bs-btn-disabled-color: #800000;
+    --bs-btn-disabled-border-color: #800000;
+    --bs-btn-focus-shadow-rgb: 128, 0, 0;
+}

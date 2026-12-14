@@ -114,8 +114,8 @@ $navigationGroups = [
                             <?= htmlspecialchars($link['label']) ?>
                         </span>
 
-                        <?php if ($link['id'] === 'notifications'): ?>
-                            <span class="sidebar-badge">3</span>
+                        <?php if ($link['id'] === 'notifications' && ($unreadCount = adminUnreadNotificationCount($pdo)) > 0): ?>
+                            <span class="sidebar-badge"><?= $unreadCount > 99 ? '99+' : $unreadCount ?></span>
                         <?php endif; ?>
 
                     </a>
@@ -137,11 +137,12 @@ $navigationGroups = [
             <small>System Admin</small>
         </div>
 
-        <a href="../auth/logout.php"
-           class="sidebar-logout"
-           title="Log out">
-            <i class="bi bi-box-arrow-right"></i>
-        </a>
+        <form method="post" action="../auth/logout.php">
+            <?= csrfField() ?>
+            <button type="submit" class="sidebar-logout" title="Log out">
+                <i class="bi bi-box-arrow-right"></i>
+            </button>
+        </form>
     </div>
 
 </aside>

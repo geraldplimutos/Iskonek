@@ -1,4 +1,8 @@
 
+<?php
+$availableReports = $availableReports ?? [];
+?>
+
 <!-- ADD CUSTODY RECORD MODAL -->
 
 <div
@@ -34,94 +38,64 @@
             <div class="modal-body p-4">
 
                 <form id="addCustodyForm" method="post" action="item-custody.php">
+                    <?= csrfField() ?>
 
                     <input type="hidden" name="action" value="add_custody">
 
-                    <!-- ITEM INFORMATION -->
+                    <!-- REPORT SELECTION -->
                     <h6 class="fw-bold mb-3">
                         <i class="bi bi-box-seam me-2 text-secondary"></i>
-                        Item Information
+                        Select a Report
                     </h6>
 
-                    <div class="row g-3 mb-4">
+                    <div class="custody-report-grid mb-3">
+                        <?php if (!$availableReports): ?>
+                            <p class="text-muted small mb-0">No active reports are available for custody.</p>
+                        <?php endif; ?>
 
-                        <div class="col-md-6">
-                            <label for="custodyItemName" class="form-label fw-semibold">
-                                Item Name
-                            </label>
-                            <input
-                                type="text"
-                                class="form-control"
-                                id="custodyItemName"
-                                name="item_name"
-                                placeholder="e.g. Black Leather Wallet"
-                                required
+                        <?php foreach ($availableReports as $report): ?>
+                            <?php
+                            $photo = trim((string) ($report['photo_path'] ?? ''));
+                            $isRemotePhoto = preg_match('#^https?://#i', $photo) === 1;
+                            $relativePhoto = ltrim($photo, '/');
+                            $hasPhoto = $isRemotePhoto
+                                || str_starts_with($relativePhoto, 'assets/uploads/')
+                                || str_starts_with($relativePhoto, 'uploads/');
+                            $photoSrc = $isRemotePhoto ? $photo : '../' . $relativePhoto;
+                            ?>
+                            <button
+                                type="button"
+                                class="custody-report-card"
+                                data-report-id="<?= (int) $report['report_id'] ?>"
                             >
-                        </div>
+                                <span class="custody-report-thumb">
+                                    <?php if ($hasPhoto): ?>
+                                        <img src="<?= custodyEscape($photoSrc) ?>" alt="<?= custodyEscape($report['item_name']) ?>">
+                                    <?php else: ?>
+                                        <i class="bi bi-image" aria-hidden="true"></i>
+                                    <?php endif; ?>
 
-                        <div class="col-md-6">
-                            <label for="custodyCategory" class="form-label fw-semibold">
-                                Category
-                            </label>
-                            <select
-                                class="form-select"
-                                id="custodyCategory"
-                                name="category"
-                                required
-                            >
-                                <option value="">Select Category</option>
-                                <option>Electronics</option>
-                                <option>Personal Belongings</option>
-                                <option>Identification</option>
-                                <option>School Supplies</option>
-                                <option>Bags</option>
-                                <option>Accessories</option>
-                                <option>Others</option>
-                            </select>
-                        </div>
+                                    <span class="status-pill <?= strtolower($report['report_type']) === 'found' ? 'status-found' : 'status-lost' ?>">
+                                        <?= custodyEscape($report['report_type']) ?>
+                                    </span>
+                                </span>
 
-                        <div class="col-12">
-                            <label for="custodyDescription" class="form-label fw-semibold">
-                                Item Description
-                            </label>
-                            <textarea
-                                class="form-control"
-                                id="custodyDescription"
-                                name="description"
-                                rows="3"
-                                placeholder="Describe the item's appearance and identifying features."
-                            ></textarea>
-                        </div>
-
+                                <span class="custody-report-info">
+                                    <span class="custody-report-title">
+                                        #<?= (int) $report['report_id'] ?> - <?= custodyEscape($report['item_name']) ?>
+                                    </span>
+                                    <span class="custody-report-cat"><?= custodyEscape($report['category_name']) ?></span>
+                                    <span class="custody-report-loc">
+                                        <i class="bi bi-geo-alt"></i> <?= custodyEscape($report['location']) ?>
+                                    </span>
+                                </span>
+                            </button>
+                        <?php endforeach; ?>
                     </div>
 
-                    <hr class="my-4">
+                    <input type="hidden" name="report_id" id="custodyReportId" required>
 
-                    <!-- REPORT REFERENCE -->
-                    <h6 class="fw-bold mb-3">
-                        <i class="bi bi-file-earmark-text me-2 text-secondary"></i>
-                        Related Report
-                    </h6>
-
-                    <div class="row g-3 mb-4">
-
-                        <div class="col-md-6">
-                            <label for="custodyReportId" class="form-label fw-semibold">
-                                Report ID
-                            </label>
-                            <input
-                                type="text"
-                                class="form-control"
-                                id="custodyReportId"
-                                name="report_id"
-                                placeholder="e.g. RPT-0247"
-                                required
-                            >
-                            <div class="form-text">
-                                Enter the related Found Item report ID, if available.
-                            </div>
-                        </div>
-
+                    <div class="row g-3">
                         <div class="col-md-6">
                             <label for="custodyDateReceived" class="form-label fw-semibold">
                                 Date Received
@@ -134,47 +108,6 @@
                                 required
                             >
                         </div>
-
-                    </div>
-
-                    <hr class="my-4">
-
-                    <!-- CUSTODY INFORMATION -->
-                    <h6 class="fw-bold mb-3">
-                        <i class="bi bi-building me-2 text-secondary"></i>
-                        Custody Information
-                    </h6>
-
-                    <div class="row g-3">
-
-                        <div class="col-md-6">
-                            <label for="custodyReceivedBy" class="form-label fw-semibold">
-                                Received By
-                            </label>
-                            <input
-                                type="text"
-                                class="form-control"
-                                id="custodyReceivedBy"
-                                name="received_by"
-                                placeholder="Name of receiving staff"
-                                required
-                            >
-                        </div>
-
-                        <div class="col-md-6">
-                            <label for="custodyStorageLocation" class="form-label fw-semibold">
-                                Storage Location
-                            </label>
-                            <input
-                                type="text"
-                                class="form-control"
-                                id="custodyStorageLocation"
-                                name="storage_location"
-                                placeholder="e.g. Lost and Found Office - Cabinet A"
-                                required
-                            >
-                        </div>
-
                     </div>
 
                 </form>
@@ -194,7 +127,9 @@
                 <button
                     type="submit"
                     form="addCustodyForm"
+                    id="addCustodySubmitBtn"
                     class="btn btn-danger px-4"
+                    disabled
                 >
                     <i class="bi bi-plus-lg me-1"></i>
                     Add Record

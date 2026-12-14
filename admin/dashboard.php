@@ -14,9 +14,9 @@ require_once __DIR__ . '/includes/helpers.php';
 $counts = $pdo->query(
     "SELECT
         COUNT(*) AS total,
-        COUNT(*) FILTER (WHERE status = 'Active') AS active,
+        COUNT(*) FILTER (WHERE status IN ('Active', 'Open')) AS active,
         COUNT(*) FILTER (WHERE status = 'In Custody') AS in_custody,
-        COUNT(*) FILTER (WHERE status = 'Resolved') AS resolved
+        COUNT(*) FILTER (WHERE status IN ('Resolved', 'Completed')) AS resolved
      FROM reports"
 )->fetch();
 
@@ -36,7 +36,7 @@ $statistics = [
         'description' => 'Currently ongoing'
     ],
     [
-        'label' => 'Items in Custody',
+        'label' => 'Items at FaMO',
         'value' => (int) $counts['in_custody'],
         'icon' => 'bi-box-seam',
         'color' => 'blue',
@@ -215,7 +215,7 @@ require __DIR__ . '/includes/head.php';
 
                                         <td>
                                             <span class="status-badge <?= adminStatusClass($report['status']) ?>">
-                                                <?= htmlspecialchars($report['status']) ?>
+                                                <?= adminEscape(adminStatusLabel($report['status'])) ?>
                                             </span>
                                         </td>
                                     </tr>

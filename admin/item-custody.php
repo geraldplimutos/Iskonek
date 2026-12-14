@@ -5,58 +5,187 @@ $activePage = 'item-custody';
 
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/mail.php';
 require_once __DIR__ . '/includes/helpers.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
 
-    if ($action === 'add_custody') {
-        $reportId = adminParseId($_POST['report_id'] ?? '');
+    if ($action === 'claim_custody') {
+        $custodyId = adminParseId($_POST['custody_id'] ?? '');
+        $rawName = $_POST['claimant_name'] ?? '';
+        $rawStudentId = $_POST['claimant_student_id'] ?? '';
+        $rawEmail = $_POST['claimant_email'] ?? '';
+        $rawClaimDate = $_POST['date_claimed'] ?? '';
+        $rawRemarks = $_POST['release_remarks'] ?? '';
+        $claimantName = is_string($rawName) ? trim($rawName) : '';
+        $claimantStudentId = is_string($rawStudentId) ? trim($rawStudentId) : '';
+        $claimantEmail = is_string($rawEmail) ? trim($rawEmail) : '';
+        $dateClaimed = is_string($rawClaimDate) ? trim($rawClaimDate) : '';
+        $releaseRemarks = is_string($rawRemarks) ? trim($rawRemarks) : '';
+        $dateTimestamp = strtotime($dateClaimed);
 
-        $stmt = $pdo->prepare('SELECT 1 FROM reports WHERE report_id = ?');
-        $stmt->execute([$reportId]);
+        if ($custodyId < 1
+            || $claimantName === '' || strlen($claimantName) > 150
+            || $claimantStudentId === '' || strlen($claimantStudentId) > 50
+            || strlen($claimantEmail) > 254 || !filter_var($claimantEmail, FILTER_VALIDATE_EMAIL)
+            || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateClaimed)
+            || $dateTimestamp === false || date('Y-m-d', $dateTimestamp) !== $dateClaimed
+            || $dateClaimed > date('Y-m-d') || strlen($releaseRemarks) > 1000) {
+            $_SESSION['error'] = 'Enter a valid claimant name, student ID, email, date, and remarks.';
+            header('Location: item-custody.php');
+            exit;
+        }
 
-        if ($stmt->fetchColumn()) {
-            $stmt = $pdo->prepare('INSERT INTO item_custody (report_id, received_by) VALUES (?, ?) RETURNING custody_id');
-            $stmt->execute([$reportId, $_SESSION['user_id']]);
-            adminLog($pdo, 'Added custody record', 'custody', (int) $stmt->fetchColumn());
-            $_SESSION['success'] = 'Custody record added.';
-        } else {
-            $_SESSION['error'] = 'Related report not found. Enter a valid report ID.';
+        $mailFailed = false;
+        $pdo->beginTransaction();
+        try {
+            $lookup = $pdo->prepare(
+                'SELECT ic.report_id, ic.received_at, r.status, r.item_name, r.user_id, c.category_name
+                 FROM item_custody ic
+                 JOIN reports r ON r.report_id = ic.report_id
+                 JOIN categories c ON c.category_id = r.category_id
+                 WHERE ic.custody_id = ? AND ic.is_currently_held = TRUE
+                 FOR UPDATE OF ic'
+            );
+            $lookup->execute([$custodyId]);
+            $custody = $lookup->fetch();
+            if (!$custody) {
+                throw new RuntimeException('Custody record is not available for release.');
+            }
+
+            $reportId = (int) $custody['report_id'];
+            $receiptReference = 'REL-' . str_pad((string) $custodyId, 4, '0', STR_PAD_LEFT);
+            $reportReference = adminCode('RPT', $reportId);
+            $custodyReference = adminCode('CUS', $custodyId);
+            $releaseDate = date('F j, Y', $dateTimestamp);
+            $body = "FaMO confirms that the item below has been released to you.\n\n"
+                . "Receipt reference: $receiptReference\n"
+                . "Custody ID: $custodyReference\n"
+                . "Related report: $reportReference\n"
+                . "Item: {$custody['item_name']}\n"
+                . "Category: {$custody['category_name']}\n"
+                . "Claimant: $claimantName\n"
+                . "Student ID: $claimantStudentId\n"
+                . "Date released: $releaseDate\n"
+                . "Remarks: " . ($releaseRemarks !== '' ? $releaseRemarks : 'None') . "\n\n"
+                . "This email is your ISKONEK item release receipt.\n"
+                . "PUP Sto. Tomas Campus FaMO";
+
+            $update = $pdo->prepare(
+                'UPDATE item_custody
+                 SET is_currently_held = FALSE, released_by = ?, released_at = CAST(? AS DATE),
+                     claimant_name = ?, claimant_student_id = ?, claimant_email = ?,
+                     release_remarks = ?, receipt_sent_at = CURRENT_TIMESTAMP
+                 WHERE custody_id = ? AND is_currently_held = TRUE'
+            );
+            $update->execute([
+                $_SESSION['user_id'],
+                $dateClaimed,
+                $claimantName,
+                $claimantStudentId,
+                $claimantEmail,
+                $releaseRemarks !== '' ? $releaseRemarks : null,
+                $custodyId
+            ]);
+            if ($update->rowCount() !== 1) {
+                throw new RuntimeException('Custody record changed while the release was being processed.');
+            }
+
+            if ($custody['status'] !== 'Resolved') {
+                $pdo->prepare("UPDATE reports SET status = 'Resolved', updated_at = CURRENT_TIMESTAMP WHERE report_id = ?")
+                    ->execute([$reportId]);
+                adminStatusHistory($pdo, $reportId, $custody['status'], 'Resolved', 'Item released to claimant');
+            }
+
+            adminNotify($pdo, $reportId, 'Your Found report "' . $custody['item_name'] . '" has been claimed and released.');
+            adminLog($pdo, 'Released item to ' . $claimantName, 'custody', $custodyId);
+
+            if (!send_text_email($claimantEmail, 'ISKONEK Item Release Receipt - ' . $custodyReference, $body)) {
+                $mailFailed = true;
+                throw new RuntimeException('Receipt email could not be sent.');
+            }
+
+            $pdo->commit();
+            $_SESSION['success'] = 'Claim recorded and receipt emailed to ' . $claimantEmail . '.';
+        } catch (Throwable $error) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('ISKONEK custody release failed: ' . $error->getMessage());
+            $_SESSION['error'] = $mailFailed
+                ? 'Receipt email could not be sent, so the item was not marked as claimed. Check SMTP setup and try again.'
+                : 'The item could not be released. Please verify the custody record and try again.';
         }
     }
 
-    if ($action === 'update_custody' || $action === 'claim_custody') {
+    if ($action === 'add_custody') {
+        $reportId = adminParseId($_POST['report_id'] ?? '');
+
+        $stmt = $pdo->prepare(
+            'SELECT r.item_name, r.description, r.status, r.report_type, c.category_name
+             FROM reports r
+             JOIN categories c ON c.category_id = r.category_id
+             WHERE r.report_id = ?'
+        );
+        $stmt->execute([$reportId]);
+        $report = $stmt->fetch();
+
+        if ($report && $report['report_type'] === 'Found') {
+            $heldCheck = $pdo->prepare('SELECT 1 FROM item_custody WHERE report_id = ? AND is_currently_held = TRUE LIMIT 1');
+            $heldCheck->execute([$reportId]);
+            if ($heldCheck->fetchColumn()) {
+                $_SESSION['error'] = 'This item already has an active FaMO custody record.';
+                header('Location: item-custody.php');
+                exit;
+            }
+
+            $stmt = $pdo->prepare('INSERT INTO item_custody (report_id, received_by) VALUES (?, ?) RETURNING custody_id');
+            $stmt->execute([$reportId, $_SESSION['user_id']]);
+            $custodyId = (int) $stmt->fetchColumn();
+
+            if ($report['status'] !== 'In Custody') {
+                $pdo->prepare("UPDATE reports SET status = 'In Custody' WHERE report_id = ?")->execute([$reportId]);
+                adminStatusHistory($pdo, $reportId, $report['status'], 'In Custody', 'Item placed in custody');
+            }
+
+            adminLog($pdo, 'Added custody record for ' . $report['item_name'] . ' (' . $report['category_name'] . ')', 'custody', $custodyId);
+            $_SESSION['success'] = 'Custody record added for "' . $report['item_name'] . '".';
+        } else {
+            $_SESSION['error'] = 'Only a valid Found report can be added to FaMO custody.';
+        }
+    }
+
+    if ($action === 'update_custody') {
         $custodyId = (int) ($_POST['custody_id'] ?? 0);
-        $status = $action === 'claim_custody' ? 'Claimed' : ($_POST['status'] ?? 'Available');
-        $held = $status === 'Available';
+        $status = $_POST['status'] ?? '';
+        if ($status !== 'Available') {
+            $_SESSION['error'] = 'Use the claimant form to release an item.';
+            header('Location: item-custody.php');
+            exit;
+        }
 
         if ($custodyId > 0) {
-            $stmt = $pdo->prepare('SELECT report_id FROM item_custody WHERE custody_id = ?');
+            $stmt = $pdo->prepare(
+                'SELECT ic.report_id, r.status
+                 FROM item_custody ic
+                 JOIN reports r ON r.report_id = ic.report_id
+                 WHERE ic.custody_id = ? AND ic.is_currently_held = FALSE'
+            );
             $stmt->execute([$custodyId]);
-            $reportId = $stmt->fetchColumn();
+            $custody = $stmt->fetch();
 
-            if ($reportId !== false) {
-                if ($held) {
-                    $pdo->prepare('UPDATE item_custody SET is_currently_held = TRUE, released_by = NULL, released_at = NULL WHERE custody_id = ?')
-                        ->execute([$custodyId]);
-                } else {
-                    $pdo->prepare('UPDATE item_custody SET is_currently_held = FALSE, released_by = ?, released_at = CURRENT_TIMESTAMP WHERE custody_id = ?')
-                        ->execute([$_SESSION['user_id'], $custodyId]);
-
-                    $stmt = $pdo->prepare('SELECT status FROM reports WHERE report_id = ?');
-                    $stmt->execute([$reportId]);
-                    $oldStatus = $stmt->fetchColumn();
-
-                    if ($oldStatus !== false && $oldStatus !== 'Resolved') {
-                        $pdo->prepare("UPDATE reports SET status = 'Resolved' WHERE report_id = ?")->execute([$reportId]);
-                        adminStatusHistory($pdo, (int) $reportId, $oldStatus, 'Resolved', 'Item released from custody');
-                        adminNotify($pdo, (int) $reportId, 'Your reported item has been released. Your report is now resolved.');
-                    }
+            if ($custody) {
+                $pdo->prepare('UPDATE item_custody SET is_currently_held = TRUE, released_by = NULL, released_at = NULL WHERE custody_id = ?')
+                    ->execute([$custodyId]);
+                if ($custody['status'] !== 'In Custody') {
+                    $pdo->prepare("UPDATE reports SET status = 'In Custody' WHERE report_id = ?")->execute([$custody['report_id']]);
+                    adminStatusHistory($pdo, (int) $custody['report_id'], $custody['status'], 'In Custody', 'Custody record reopened');
                 }
-
-                adminLog($pdo, $action === 'claim_custody' ? 'Released item to claimant' : 'Updated custody record', 'custody', $custodyId);
-                $_SESSION['success'] = $action === 'claim_custody' ? 'Item released to claimant.' : 'Custody record updated.';
+                adminLog($pdo, 'Reopened custody record', 'custody', $custodyId);
+                $_SESSION['success'] = 'Custody record reopened.';
+            } else {
+                $_SESSION['error'] = 'Only a released custody record can be reopened.';
             }
         }
     }
@@ -65,9 +194,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
+$availableReports = $pdo->query(
+    "SELECT r.report_id, r.item_name, r.description, r.report_type, r.photo_path, r.location, r.created_at, c.category_name
+     FROM reports r
+     JOIN categories c ON c.category_id = r.category_id
+     WHERE r.report_type = 'Found'
+       AND r.status NOT IN ('Resolved', 'Completed', 'Archived')
+       AND NOT EXISTS (
+           SELECT 1 FROM item_custody ic
+           WHERE ic.report_id = r.report_id AND ic.is_currently_held = TRUE
+       )
+     ORDER BY r.report_id DESC"
+)->fetchAll();
+
 $custodyRows = $pdo->query(
     "SELECT ic.custody_id, ic.report_id, ic.received_at, ic.is_currently_held, ic.released_at,
             r.item_name, r.description, c.category_name,
+            ic.claimant_name, ic.claimant_student_id, ic.claimant_email, ic.release_remarks,
             u.full_name AS received_by_name, ru.full_name AS released_by_name
      FROM item_custody ic
      JOIN reports r ON r.report_id = ic.report_id
@@ -91,8 +234,13 @@ foreach ($custodyRows as $row) {
         'received_by' => $row['received_by_name'],
         'storage_location' => '',
         'status' => $row['is_currently_held'] ? 'Available' : 'Claimed',
-        'claimed_by' => $row['released_by_name'] ?? '',
-        'date_claimed' => $row['released_at'] ? date('Y-m-d', strtotime($row['released_at'])) : ''
+        'claimed_by' => $row['claimant_name'] ?? ($row['released_by_name'] ?? ''),
+        'released_by' => $row['released_by_name'] ?? '',
+        'date_claimed' => $row['released_at'] ? date('Y-m-d', strtotime($row['released_at'])) : '',
+        'claimant_name' => $row['claimant_name'] ?? '',
+        'claimant_student_id' => $row['claimant_student_id'] ?? '',
+        'claimant_email' => $row['claimant_email'] ?? '',
+        'release_remarks' => $row['release_remarks'] ?? ''
     ];
 }
 
@@ -104,9 +252,8 @@ function custodyEscape($value)
 function getCustodyStatusClass($status)
 {
     return match ($status) {
-        'Available' => 'bg-success-subtle text-success',
-        'Claimed' => 'bg-primary-subtle text-primary',
-        'Disposed' => 'bg-secondary-subtle text-secondary',
+        'Available' => 'bg-primary-subtle text-primary',
+        'Claimed' => 'bg-success-subtle text-success',
         default => 'bg-light text-dark'
     };
 }
@@ -159,11 +306,6 @@ $availableItems = count(array_filter(
 $claimedItems = count(array_filter(
     $custodyRecords,
     fn($record) => $record['status'] === 'Claimed'
-));
-
-$disposedItems = count(array_filter(
-    $custodyRecords,
-    fn($record) => $record['status'] === 'Disposed'
 ));
 
 require __DIR__ . '/includes/head.php';
@@ -261,25 +403,6 @@ require __DIR__ . '/includes/head.php';
                     </div>
                 </div>
 
-                <div class="col-6 col-xl-3">
-                    <div class="card border-0 shadow-sm h-100">
-                        <div class="card-body">
-                            <div class="d-flex justify-content-between align-items-center">
-                                <div>
-                                    <p class="text-muted small mb-1">Disposed</p>
-                                    <h3 class="fw-bold mb-0" id="disposedCustodyCount">
-                                        <?= $disposedItems ?>
-                                    </h3>
-                                </div>
-                                <div class="rounded-3 bg-secondary-subtle text-secondary p-3">
-                                    <i class="bi bi-archive fs-4"></i>
-                                </div>
-                            </div>
-                            <small class="text-muted">No longer in custody</small>
-                        </div>
-                    </div>
-                </div>
-
             </div>
 
             <!-- CUSTODY RECORDS TABLE -->
@@ -325,9 +448,6 @@ require __DIR__ . '/includes/head.php';
                                 </option>
                                 <option value="Claimed" <?= $statusFilter === 'Claimed' ? 'selected' : '' ?>>
                                     Claimed
-                                </option>
-                                <option value="Disposed" <?= $statusFilter === 'Disposed' ? 'selected' : '' ?>>
-                                    Disposed
                                 </option>
                             </select>
                         </div>
@@ -448,6 +568,11 @@ require __DIR__ . '/includes/head.php';
                                                 data-storage-location="<?= custodyEscape($record['storage_location']) ?>"
                                                 data-status="<?= custodyEscape($record['status']) ?>"
                                                 data-claimed-by="<?= custodyEscape($record['claimed_by']) ?>"
+                                                data-released-by="<?= custodyEscape($record['released_by']) ?>"
+                                                data-claimant-name="<?= custodyEscape($record['claimant_name']) ?>"
+                                                data-claimant-student-id="<?= custodyEscape($record['claimant_student_id']) ?>"
+                                                data-claimant-email="<?= custodyEscape($record['claimant_email']) ?>"
+                                                data-release-remarks="<?= custodyEscape($record['release_remarks']) ?>"
                                                 data-date-claimed="<?= custodyEscape($record['date_claimed']) ?>"
                                                 data-bs-toggle="modal"
                                                 data-bs-target="#custodyDetailsModal"

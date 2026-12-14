@@ -1,13 +1,5 @@
 <?php
-$pageTitle = 'Login | ISKONEK';
-$activePage = 'login';
-$authType = 'login';
-require __DIR__ . '/includes/header.php';
-?>
-<main class="auth-page">
-    <div class="auth-overlay"></div>
-
-    <div class="auth-content">
-        <?php require __DIR__ . '/components/auth-form.php'; ?>
-    </div>
-</main>
+// Single sign-in entry point for Students and Admins.
+$next = isset($_GET['next']) ? '?next=' . rawurlencode((string)$_GET['next']) : '';
+header('Location: client/login.php' . $next);
+exit;

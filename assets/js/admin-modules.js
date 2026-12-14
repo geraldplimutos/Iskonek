@@ -113,3 +113,32 @@
         $('#clearActivityFilters')?.addEventListener('click', () => { search.value = ''; category.value = ''; apply(); });
     }
 })();
+
+
+// User management: require an initial password only when creating a new account.
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('userForm');
+    if (!form) return;
+    const password = document.getElementById('userPassword');
+    const title = document.getElementById('userModalTitle');
+    const save = document.getElementById('userSaveBtn');
+    const help = document.getElementById('userPasswordHelp');
+    const reset = () => {
+        form.reset();
+        document.getElementById('userId').value = '';
+        password.required = true;
+        title.textContent = 'Add User';
+        save.textContent = 'Create Account';
+        help.textContent = 'Required for a new account (at least 8 characters). The new administrator signs in with this email and password.';
+    };
+    document.getElementById('addUserBtn')?.addEventListener('click', reset);
+    document.querySelectorAll('.user-view-btn').forEach(button => {
+        button.addEventListener('click', () => {
+            password.required = false;
+            password.value = '';
+            title.textContent = 'Edit User';
+            save.textContent = 'Save Changes';
+            help.textContent = 'Leave blank to keep the current password. Enter at least 8 characters to reset it.';
+        });
+    });
+});

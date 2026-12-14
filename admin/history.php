@@ -18,8 +18,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $reportId = (int) ($_POST['report_id'] ?? 0);
 
     if (($action === 'archive_report' || $action === 'restore_report') && $reportId > 0) {
-        adminArchiveReport($pdo, $reportId, $action === 'archive_report');
-        $_SESSION['success'] = $action === 'archive_report' ? 'Report archived.' : 'Report restored.';
+        $error = adminArchiveReport($pdo, $reportId, $action === 'archive_report');
+        $_SESSION[$error ? 'error' : 'success'] = $error ?? ($action === 'archive_report' ? 'Report archived.' : 'Report restored.');
     }
 
     header('Location: history.php' . (($_POST['view'] ?? '') === 'archive' ? '?view=archive' : ''));
@@ -109,10 +109,10 @@ function historyFormatDate($date)
 
 function historyStatusClass($status)
 {
-    return match ($status) {
-        'Resolved' => 'bg-primary-subtle text-primary',
-        'In Custody' => 'bg-warning-subtle text-warning',
-        'Active' => 'bg-danger-subtle text-danger',
+    return match (adminNormalizeReportStatus($status)) {
+        'Resolved' => 'bg-success-subtle text-success',
+        'In Custody' => 'bg-primary-subtle text-primary',
+        'Active' => 'bg-warning-subtle text-warning-emphasis',
         default => 'bg-secondary-subtle text-secondary'
     };
 }
@@ -144,7 +144,7 @@ $filteredRecords = array_filter($records, function ($record) use (
         $record['reporter'] ?? '', $record['location'] ?? ''
     ]);
     $matchesSearch = $search === '' || stripos($searchableText, $search) !== false;
-    $matchesStatus = $statusFilter === '' || ($record['status'] ?? '') === $statusFilter;
+    $matchesStatus = $statusFilter === '' || adminNormalizeReportStatus($record['status'] ?? '') === adminNormalizeReportStatus($statusFilter);
     $matchesCategory = $categoryFilter === '' || ($record['category'] ?? '') === $categoryFilter;
     $recordDate = $record[$dateField] ?? '';
     $matchesFrom = $dateFrom === '' || ($recordDate !== '' && $recordDate >= $dateFrom);
@@ -159,7 +159,7 @@ $filteredRecords = array_filter($records, function ($record) use (
 
 $totalHistory = (int) $pdo->query('SELECT COUNT(*) FROM status_history')->fetchColumn();
 $totalArchived = (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE status = 'Archived'")->fetchColumn();
-$totalResolved = (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE status = 'Resolved'")->fetchColumn();
+$totalResolved = (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE status IN ('Resolved', 'Completed')")->fetchColumn();
 $totalClaimed = (int) $pdo->query('SELECT COUNT(*) FROM item_custody WHERE is_currently_held = FALSE')->fetchColumn();
 
 
@@ -392,7 +392,7 @@ require __DIR__ . '/includes/head.php';
                                     </option>
 
                                     <option value="In Custody" <?= $statusFilter === 'In Custody' ? 'selected' : '' ?>>
-                                        In Custody
+                                        At FaMO
                                     </option>
 
                                     <option value="Active" <?= $statusFilter === 'Active' ? 'selected' : '' ?>>
@@ -542,7 +542,7 @@ require __DIR__ . '/includes/head.php';
                                             <td>
 
                                                 <span class="badge <?= historyStatusClass($record['status']) ?>">
-                                                    <?= historyEscape($record['status']) ?>
+                                                    <?= historyEscape(adminStatusLabel($record['status'])) ?>
                                                 </span>
 
                                             </td>
@@ -570,7 +570,7 @@ require __DIR__ . '/includes/head.php';
                     ? $record['date_archived']
                     : $record['date_resolved']
             ) ?>"
-            data-status="<?= historyEscape($record['status']) ?>"
+            data-status="<?= historyEscape(adminStatusLabel($record['status'])) ?>"
             data-handled-by="<?= historyEscape($record['handled_by']) ?>"
             data-remarks="<?= historyEscape($record['remarks']) ?>"
         >

@@ -1,5 +1,5 @@
 STEP 1. Create the user and empty database (run while connected to the default postgres database):
-CREATE USER iskonek_user WITH PASSWORD 'iskonek_pass';
+CREATE USER iskonek_user WITH PASSWORD '<set-a-strong-database-password>';
 CREATE DATABASE iskonek_db;
 GRANT CONNECT ON DATABASE iskonek_db TO iskonek_user;
 
@@ -9,3 +9,6 @@ STEP 3.Grant table & sequence permissions (run inside iskonek_db right after the
 GRANT USAGE ON SCHEMA public TO iskonek_user;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO iskonek_user;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO iskonek_user;
+
+Set ISKONEK_DB_USERNAME=iskonek_user and ISKONEK_DB_PASSWORD to the
+password you chose in the Apache/PHP environment, then restart Apache.

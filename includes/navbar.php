@@ -38,7 +38,10 @@ $navActionLabel = $activePage === 'login' ? 'Sign-Up' : 'Login';
                     <?php endif; ?>
 
                     <li class="nav-item ms-lg-2">
-                        <a class="btn btn-nav" href="auth/logout.php">Logout</a>
+                        <form method="post" action="auth/logout.php">
+                            <?= csrfField() ?>
+                            <button class="btn btn-nav" type="submit">Logout</button>
+                        </form>
                     </li>
                 <?php else: ?>
                     <li class="nav-item ms-lg-2">

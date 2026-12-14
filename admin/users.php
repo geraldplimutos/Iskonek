@@ -18,32 +18,55 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'save_user') {
         $name = trim($_POST['full_name'] ?? '');
         $email = trim($_POST['email'] ?? '');
+        $password = (string)($_POST['password'] ?? '');
 
-        if ($name !== '' && $email !== '') {
+        if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $_SESSION['error'] = 'Enter a full name and a valid institutional email.';
+        } elseif ($userId === 0 && strlen($password) < 8) {
+            $_SESSION['error'] = 'Set an initial password of at least 8 characters for the new account.';
+        } else {
             try {
                 if ($userId > 0) {
-                    $pdo->prepare('UPDATE users SET full_name = ?, institutional_email = ?, role = ?, account_status = ? WHERE user_id = ?')
-                        ->execute([$name, $email, $role, $status, $userId]);
+                    // Prevent an administrator from removing their own admin access or disabling their own account.
+                    if ($userId === (int)$_SESSION['user_id']) {
+                        $role = 'Admin';
+                        $status = 'Active';
+                    }
+                    if ($password !== '' && strlen($password) < 8) {
+                        throw new InvalidArgumentException('Password must contain at least 8 characters.');
+                    }
+                    if ($password !== '') {
+                        $pdo->prepare('UPDATE users SET full_name = ?, institutional_email = ?, password_hash = ?, role = ?, account_status = ? WHERE user_id = ?')
+                            ->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT), $role, $status, $userId]);
+                    } else {
+                        $pdo->prepare('UPDATE users SET full_name = ?, institutional_email = ?, role = ?, account_status = ? WHERE user_id = ?')
+                            ->execute([$name, $email, $role, $status, $userId]);
+                    }
                     adminLog($pdo, 'Updated user account', 'user', $userId);
                 } else {
-                    $pdo->prepare('INSERT INTO users (full_name, institutional_email, password_hash, role, account_status) VALUES (?, ?, ?, ?, ?)')
-                        ->execute([$name, $email, password_hash(bin2hex(random_bytes(8)), PASSWORD_DEFAULT), $role, $status]);
-                    adminLog($pdo, 'Created user account', 'user', (int) $pdo->lastInsertId());
+                    $insertUser = $pdo->prepare('INSERT INTO users (full_name, institutional_email, password_hash, role, account_status) VALUES (?, ?, ?, ?, ?) RETURNING user_id');
+                    $insertUser->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT), $role, $status]);
+                    $newUserId = (int)$insertUser->fetchColumn();
+                    adminLog($pdo, 'Created user account', 'user', $newUserId);
                 }
-                $_SESSION['success'] = 'User saved successfully.';
+                $_SESSION['success'] = 'User saved. The account can sign in using its institutional email and the password set here.';
+            } catch (InvalidArgumentException $e) {
+                $_SESSION['error'] = $e->getMessage();
             } catch (PDOException $e) {
-                $_SESSION['error'] = 'Unable to save the user. The email may already be in use.';
+                $_SESSION['error'] = 'Unable to save the user. Check whether the email is already in use.';
             }
-        } else {
-            $_SESSION['error'] = 'Full name and email are required.';
         }
     }
 
     if ($action === 'toggle_user' && $userId > 0) {
-        $pdo->prepare("UPDATE users SET account_status = CASE WHEN account_status = 'Active' THEN 'Pending' ELSE 'Active' END WHERE user_id = ?")
-            ->execute([$userId]);
-        adminLog($pdo, 'Changed user account status', 'user', $userId);
-        $_SESSION['success'] = 'User status updated.';
+        if ($userId === (int)$_SESSION['user_id']) {
+            $_SESSION['error'] = 'You cannot deactivate your own administrator account.';
+        } else {
+            $pdo->prepare("UPDATE users SET account_status = CASE WHEN account_status = 'Active' THEN 'Pending' ELSE 'Active' END WHERE user_id = ?")
+                ->execute([$userId]);
+            adminLog($pdo, 'Changed user account status', 'user', $userId);
+            $_SESSION['success'] = 'User status updated.';
+        }
     }
 
     header('Location: users.php');
@@ -188,6 +211,7 @@ require __DIR__ . '/includes/head.php';
                                             <i class="bi bi-pencil"></i>
                                         </button>
                                         <form method="post" action="users.php" class="d-inline">
+                                            <?= csrfField() ?>
                                             <input type="hidden" name="action" value="toggle_user">
                                             <input type="hidden" name="user_id" value="<?= adminEscape($u['user_id']) ?>">
                                             <button type="submit" class="btn btn-sm btn-outline-secondary" title="Toggle account status">
@@ -211,11 +235,12 @@ require __DIR__ . '/includes/head.php';
         <div class="modal fade" id="userModal" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
                 <form class="modal-content" id="userForm" method="post" action="users.php">
+                    <?= csrfField() ?>
                     <input type="hidden" name="action" value="save_user">
                     <input type="hidden" id="userId" name="user_id">
 
                     <div class="modal-header">
-                        <h5 class="modal-title">User Details</h5>
+                        <h5 class="modal-title" id="userModalTitle">Add User</h5>
                         <button class="btn-close" data-bs-dismiss="modal" type="button"></button>
                     </div>
 
@@ -226,7 +251,12 @@ require __DIR__ . '/includes/head.php';
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="userEmail">Email</label>
-                            <input type="email" class="form-control" id="userEmail" name="email" required>
+                            <input type="email" class="form-control" id="userEmail" name="email" autocomplete="email" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="userPassword">Initial / New Password</label>
+                            <input type="password" class="form-control" id="userPassword" name="password" minlength="8" autocomplete="new-password">
+                            <div class="form-text" id="userPasswordHelp">Required for a new account (at least 8 characters). The new administrator signs in with this email and password.</div>
                         </div>
                         <div class="row g-3">
                             <div class="col-md-6">
@@ -248,7 +278,7 @@ require __DIR__ . '/includes/head.php';
 
                     <div class="modal-footer">
                         <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
-                        <button class="btn btn-danger" type="submit">Save Changes</button>
+                        <button class="btn btn-danger" type="submit" id="userSaveBtn">Create Account</button>
                     </div>
                 </form>
             </div>

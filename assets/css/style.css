@@ -294,3 +294,19 @@ body:has(.auth-page) { margin: 0; overflow: hidden; }
 }
 .report-panel .filter-chip { cursor: pointer; }
 .report-panel .filter-row { margin: 0; }
+
+
+/* Signup layout adapted from WOW; wider card keeps the full student form readable. */
+.auth-content:has(.auth-card-wide) { max-width: 560px; }
+.auth-card-wide { max-width: 560px; }
+.auth-page:has(.auth-card-wide) {
+    height: auto; min-height: calc(100svh - 76px); overflow-y: auto;
+    align-items: flex-start;
+}
+.auth-page:has(.auth-card-wide) .auth-content { max-height: none; margin: auto; }
+@media (max-width: 575.98px) {
+    .auth-page:has(.auth-card-wide) { min-height: calc(100svh - 60px); }
+    .auth-card-wide { padding: 20px 16px; }
+}
+
+body:has(.auth-card-wide) { overflow-y: auto; overflow-x: hidden; }
