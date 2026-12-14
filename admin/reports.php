@@ -41,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $photoPath = $photo && ($photo['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK
                     ? savePhoto($photo)
                     : null;
-                $newReportId = createReport($in, $photoPath, (int) $_SESSION['user_id']);
+                $newReportId = createReport($in, $photoPath, (int) $_SESSION['user_id'], true);
                 adminLog($pdo, 'Created report from admin panel', 'report', $newReportId);
                 $_SESSION['success'] = 'Report ' . adminCode('RPT', $newReportId) . ' created successfully.';
                 header('Location: reports.php');
@@ -66,45 +66,88 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $oldStatus = $reportBeforeEdit['status'] ?? false;
 
         if ($oldStatus !== false) {
-            $status = $_POST['status'] ?? $oldStatus;
+            $status = $_POST['status'] ?? adminNormalizeReportStatus($oldStatus);
+            $allowedStatuses = ['Active', 'In Custody', 'Resolved', 'Archived'];
+            $reportType = $_POST['report_type'] ?? '';
+            if (!in_array($status, $allowedStatuses, true)
+                || !in_array($reportType, ['Lost', 'Found'], true)
+                || ($reportType === 'Lost' && $status === 'In Custody')) {
+                $_SESSION['error'] = 'Choose a valid status for this report type.';
+                header('Location: reports.php');
+                exit;
+            }
 
-            $stmt = $pdo->prepare('UPDATE reports SET item_name = ?, report_type = ?, description = ?, location = ?, date_occurred = ?, photo_path = ?, status = ? WHERE report_id = ?');
-            $stmt->execute([
-                trim($_POST['item_name'] ?? ''),
-                ($_POST['report_type'] ?? '') === 'Found' ? 'Found' : 'Lost',
-                trim($_POST['description'] ?? ''),
-                trim($_POST['location'] ?? ''),
-                ($_POST['date_occurred'] ?? '') ?: date('Y-m-d'),
-                trim($_POST['photo_path'] ?? '') ?: null,
-                $status,
-                $reportId,
-            ]);
-
+            $brand = trim($_POST['brand'] ?? '');
+            $color = trim($_POST['item_color'] ?? '');
             $categoryId = findCategoryId($pdo, trim($_POST['category'] ?? ''));
-            if ($categoryId !== null) {
-                $pdo->prepare('UPDATE reports SET category_id = ? WHERE report_id = ?')->execute([$categoryId, $reportId]);
+            $itemName = trim($_POST['item_name'] ?? '');
+            $description = trim($_POST['description'] ?? '');
+            $location = trim($_POST['location'] ?? '');
+            $dateOccurred = trim($_POST['date_occurred'] ?? '');
+            $dateTimestamp = strtotime($dateOccurred);
+            if ($categoryId === null || $itemName === '' || $description === '' || $location === ''
+                || strlen($itemName) > 150 || strlen($location) > 200
+                || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateOccurred)
+                || $dateTimestamp === false || date('Y-m-d', $dateTimestamp) !== $dateOccurred
+                || $dateOccurred > date('Y-m-d')) {
+                $_SESSION['error'] = 'Enter a valid category, item description, location, and date.';
+                header('Location: reports.php');
+                exit;
             }
 
-            if ($status !== $oldStatus) {
-                adminStatusHistory($pdo, $reportId, $oldStatus, $status);
-                adminNotify($pdo, $reportId, 'Your report status was updated to ' . adminStatusLabel($status) . '.');
+            $heldCheck = $pdo->prepare('SELECT custody_id FROM item_custody WHERE report_id = ? AND is_currently_held = TRUE LIMIT 1');
+            $heldCheck->execute([$reportId]);
+            $heldCustodyId = $heldCheck->fetchColumn();
+            if ($reportType === 'Lost' && $heldCustodyId !== false) {
+                $_SESSION['error'] = 'Release the item from FaMO custody before changing this report to Lost.';
+                header('Location: reports.php');
+                exit;
+            }
+            if ($status === 'Resolved' && $heldCustodyId !== false) {
+                $_SESSION['error'] = 'Use the claimant form to release an item currently held by FaMO.';
+                header('Location: reports.php');
+                exit;
             }
 
-            // Selecting At FaMO must create the actual custody record too.
-            // Only Found items can be physically received into item custody.
-            if ($status === 'In Custody' && $reportBeforeEdit['report_type'] === 'Found') {
-                $heldCheck = $pdo->prepare('SELECT 1 FROM item_custody WHERE report_id = ? AND is_currently_held = TRUE LIMIT 1');
-                $heldCheck->execute([$reportId]);
-                if (!$heldCheck->fetchColumn()) {
+            $pdo->beginTransaction();
+            try {
+                $stmt = $pdo->prepare('UPDATE reports SET item_name = ?, report_type = ?, description = ?, location = ?, date_occurred = ?, photo_path = ?, status = ?, brand = ?, item_color = ?, category_id = ? WHERE report_id = ?');
+                $stmt->execute([
+                    $itemName,
+                    $reportType,
+                    $description,
+                    $location,
+                    $dateOccurred,
+                    trim($_POST['photo_path'] ?? '') ?: null,
+                    $status,
+                    $brand ?: null,
+                    $color ?: null,
+                    $categoryId,
+                    $reportId,
+                ]);
+
+                if ($status !== $oldStatus) {
+                    adminStatusHistory($pdo, $reportId, $oldStatus, $status);
+                    adminNotify($pdo, $reportId, 'Your report status was updated to ' . adminStatusLabel($status) . '.');
+                }
+
+                if ($status === 'In Custody' && $reportType === 'Found' && $heldCustodyId === false) {
                     $addCustody = $pdo->prepare('INSERT INTO item_custody (report_id, received_by) VALUES (?, ?) RETURNING custody_id');
                     $addCustody->execute([$reportId, $_SESSION['user_id']]);
                     $newCustodyId = (int) $addCustody->fetchColumn();
                     adminLog($pdo, 'Automatically added custody record for report', 'custody', $newCustodyId);
                 }
-            }
 
-            adminLog($pdo, 'Updated report', 'report', $reportId);
-            $_SESSION['success'] = 'Report updated successfully.';
+                adminLog($pdo, 'Updated report', 'report', $reportId);
+                $pdo->commit();
+                $_SESSION['success'] = 'Report updated successfully.';
+            } catch (Throwable $error) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                error_log('Admin report update failed: ' . $error->getMessage());
+                $_SESSION['error'] = 'The report could not be updated. Please try again.';
+            }
         }
     }
 
@@ -129,7 +172,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $reportRows = $pdo->query(
     "SELECT r.report_id, r.item_name, r.report_type, r.description, r.date_occurred, r.location,
-            r.photo_path, r.status, c.category_name, u.full_name AS reporter, u.institutional_email
+            r.photo_path, r.status, r.brand, r.item_color, c.category_name, u.full_name AS reporter, u.institutional_email
      FROM reports r
      JOIN categories c ON c.category_id = r.category_id
      JOIN users u ON u.user_id = r.user_id
@@ -152,6 +195,8 @@ foreach ($reportRows as $row) {
         'description' => $row['description'],
         'contact' => $row['institutional_email'],
         'photo' => $row['photo_path'] ?? '',
+        'brand' => $row['brand'] ?? '',
+        'color' => $row['item_color'] ?? '',
         'image' => $row['photo_path'] ? (preg_match('#^https?://#i', $row['photo_path']) ? $row['photo_path'] : '../' . ltrim($row['photo_path'], '/')) : ''
     ];
 }
@@ -504,6 +549,8 @@ require __DIR__ . '/includes/head.php';
                                                     data-item="<?= escapeOutput($report['item']) ?>"
                                                     data-type="<?= escapeOutput($report['type']) ?>"
                                                     data-category="<?= escapeOutput($report['category']) ?>"
+                                                    data-brand="<?= escapeOutput($report['brand'] ?? '') ?>"
+                                                    data-color="<?= escapeOutput($report['color'] ?? '') ?>"
                                                     data-location="<?= escapeOutput($report['location']) ?>"
                                                     data-date="<?= escapeOutput($report['date']) ?>"
                                                     data-reporter="<?= escapeOutput($report['reporter']) ?>"
@@ -527,6 +574,8 @@ require __DIR__ . '/includes/head.php';
                                                     data-item="<?= escapeOutput($report['item']) ?>"
                                                     data-type="<?= escapeOutput($report['type']) ?>"
                                                     data-category="<?= escapeOutput($report['category']) ?>"
+                                                    data-brand="<?= escapeOutput($report['brand'] ?? '') ?>"
+                                                    data-color="<?= escapeOutput($report['color'] ?? '') ?>"
                                                     data-location="<?= escapeOutput($report['location']) ?>"
                                                     data-date="<?= escapeOutput($report['date']) ?>"
                                                     data-reporter="<?= escapeOutput($report['reporter']) ?>"
@@ -603,6 +652,7 @@ require __DIR__ . '/includes/head.php';
             <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
                 <div class="modal-content">
                     <form method="post" enctype="multipart/form-data" id="adminCreateReportForm">
+                                    <?= csrfField() ?>
                         <input type="hidden" name="action" value="create_admin_report">
                         <div class="modal-header">
                             <div>

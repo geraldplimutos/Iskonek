@@ -38,6 +38,7 @@ $availableReports = $availableReports ?? [];
             <div class="modal-body p-4">
 
                 <form id="addCustodyForm" method="post" action="item-custody.php">
+                    <?= csrfField() ?>
 
                     <input type="hidden" name="action" value="add_custody">
 
@@ -54,9 +55,13 @@ $availableReports = $availableReports ?? [];
 
                         <?php foreach ($availableReports as $report): ?>
                             <?php
-                            $photo = $report['photo_path'] ?? '';
-                            $hasPhoto = $photo !== '' && (str_starts_with($photo, 'uploads/') || str_starts_with($photo, 'http'));
-                            $photoSrc = str_starts_with($photo, 'http') ? $photo : '../' . $photo;
+                            $photo = trim((string) ($report['photo_path'] ?? ''));
+                            $isRemotePhoto = preg_match('#^https?://#i', $photo) === 1;
+                            $relativePhoto = ltrim($photo, '/');
+                            $hasPhoto = $isRemotePhoto
+                                || str_starts_with($relativePhoto, 'assets/uploads/')
+                                || str_starts_with($relativePhoto, 'uploads/');
+                            $photoSrc = $isRemotePhoto ? $photo : '../' . $relativePhoto;
                             ?>
                             <button
                                 type="button"

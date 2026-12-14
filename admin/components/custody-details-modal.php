@@ -134,8 +134,6 @@
                                 id="editCustodyStatus"
                             >
                                 <option value="Available">Available</option>
-                                <option value="Claimed">Claimed</option>
-                                <option value="Disposed">Disposed</option>
                             </select>
                         </div>
 
@@ -162,6 +160,11 @@
                         <div class="col-md-6">
                             <small class="text-muted d-block">Student ID</small>
                             <span id="detailCustodyClaimantStudentId">-</span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <small class="text-muted d-block">Email</small>
+                            <span id="detailCustodyClaimantEmail">-</span>
                         </div>
 
                         <div class="col-md-6">
@@ -235,58 +238,49 @@
                     </h6>
 
                     <p class="text-muted small mb-3">
-                        Enter the claimant's information before marking this item as claimed.
+                        Staff: complete these details with the claimant. The item is released after the receipt email is accepted.
                     </p>
 
                     <div class="row g-3">
-
                         <div class="col-md-6">
                             <label for="custodyClaimantName" class="form-label small fw-semibold">
                                 Claimant's Full Name <span class="text-danger">*</span>
                             </label>
-                            <input
-                                type="text"
-                                class="form-control"
-                                id="custodyClaimantName"
-                                placeholder="Enter claimant's full name"
-                            >
+                            <input class="form-control" id="custodyClaimantName" maxlength="150"
+                                   placeholder="Enter claimant's full name" required>
                         </div>
 
                         <div class="col-md-6">
                             <label for="custodyClaimantStudentId" class="form-label small fw-semibold">
                                 Student ID <span class="text-danger">*</span>
                             </label>
-                            <input
-                                type="text"
-                                class="form-control"
-                                id="custodyClaimantStudentId"
-                                placeholder="Enter student ID"
-                            >
+                            <input class="form-control" id="custodyClaimantStudentId" maxlength="50"
+                                   placeholder="Enter student ID" required>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="custodyClaimantEmail" class="form-label small fw-semibold">
+                                Email for Receipt <span class="text-danger">*</span>
+                            </label>
+                            <input type="email" class="form-control" id="custodyClaimantEmail" maxlength="254"
+                                   placeholder="name@example.com" required>
                         </div>
 
                         <div class="col-md-6">
                             <label for="custodyDateClaimed" class="form-label small fw-semibold">
-                                Date Claimed <span class="text-danger">*</span>
+                                Date Released <span class="text-danger">*</span>
                             </label>
-                            <input
-                                type="date"
-                                class="form-control"
-                                id="custodyDateClaimed"
-                            >
+                            <input type="date" class="form-control" id="custodyDateClaimed"
+                                   value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>" required>
                         </div>
 
                         <div class="col-12">
                             <label for="custodyReleaseRemarks" class="form-label small fw-semibold">
-                                Release Remarks
+                                Release Remarks <span class="text-muted">(optional)</span>
                             </label>
-                            <textarea
-                                class="form-control"
-                                id="custodyReleaseRemarks"
-                                rows="2"
-                                placeholder="Optional release notes..."
-                            ></textarea>
+                            <textarea class="form-control" id="custodyReleaseRemarks" rows="3" maxlength="1000"
+                                      placeholder="Optional notes about the release"></textarea>
                         </div>
-
                     </div>
                 </div>
 
@@ -332,11 +326,11 @@
 
                 <button
                     type="button"
-                    class="btn btn-danger px-4"
+                    class="btn btn-outline-danger px-4 d-none"
                     id="updateCustodyStatusBtn"
                 >
                     <i class="bi bi-arrow-repeat me-1"></i>
-                    Update Status
+                    Reopen Custody
                 </button>
 
                 <button
@@ -344,8 +338,8 @@
                     class="btn btn-danger px-4 d-none"
                     id="confirmCustodyClaimBtn"
                 >
-                    <i class="bi bi-check-circle me-1"></i>
-                    Confirm Release
+                    <i class="bi bi-envelope-check me-1"></i>
+                    Confirm Release and Email Receipt
                 </button>
 
             </div>

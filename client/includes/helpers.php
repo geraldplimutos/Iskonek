@@ -122,7 +122,8 @@ function timeAgo(string $datetime): string
 
 function reporterLine(array $r): string
 {
-    return $r['reporter_name'] . ' · ' . $r['reporter_program'] . ' ' . $r['reporter_section'];
+    $details = trim(($r['reporter_program'] ?? '') . ' ' . ($r['reporter_section'] ?? ''));
+    return $details === '' ? $r['reporter_name'] : $r['reporter_name'] . ' · ' . $details;
 }
 
 // ---------- Report status rules ----------

@@ -12,6 +12,7 @@ $isLogin = $authType === 'login';
 
     <?php if ($isLogin): ?>
         <form action="../auth/login.php" method="post" class="row g-3">
+            <?= csrfField() ?>
             <input type="hidden" name="next" value="<?= e($_GET['next'] ?? '') ?>">
             <?= field('identifier', 'Student Number or Institutional Email', ['placeholder' => 'Enter student number or admin email', 'attrs' => 'autocomplete="username"']) ?>
             <?= field('password', 'Password', ['type' => 'password', 'placeholder' => 'Password', 'attrs' => 'autocomplete="current-password"']) ?>
@@ -21,6 +22,7 @@ $isLogin = $authType === 'login';
     <?php else: ?>
         <form method="post" id="signupForm" class="row g-3"
               data-programs="<?= e(json_encode(PROGRAMS)) ?>" data-per-year="<?= SECTIONS_PER_YEAR ?>" data-selected-section="<?= e(old('section')) ?>">
+            <?= csrfField() ?>
             <?= field('student_number', 'Student Number', ['col' => 'col-sm-7', 'placeholder' => 'Enter your student number']) ?>
             <?= field('contact', 'Mobile Number', ['type' => 'tel', 'col' => 'col-sm-5', 'placeholder' => '09XXXXXXXXX', 'attrs' => 'pattern="09[0-9]{9}" maxlength="11"']) ?>
             <?= field('first_name', 'First Name', ['col' => 'col-sm-6', 'placeholder' => 'First name']) ?>

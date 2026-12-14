@@ -1,12 +1,15 @@
 <?php
 declare(strict_types=1);
 
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
+require_once __DIR__ . '/../config/security.php';
+startAppSession();
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireValidCsrfToken();
 }
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/mail.php';
+require_once __DIR__ . '/../config/lookups.php';
 
 function signupRedirect(string $path): never
 {
@@ -34,7 +37,7 @@ $validName = static fn(string $value): bool =>
 if ($studentNumber === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)
     || !$validName($firstName) || !$validName($lastName)
     || !preg_match('/^09\\d{9}$/', $contact)
-    || $program === '' || $section === ''
+    || !isset(PROGRAMS[$program]) || !in_array($section, sectionsFor($program), true)
     || strlen($password) < 8 || $password !== $confirm) {
     $_SESSION['error'] = 'Please complete all fields with valid information. Passwords must match and contain at least 8 characters.';
     signupRedirect('../signup.php');
@@ -62,6 +65,11 @@ try {
             $_SESSION['error'] = 'That email address or student number is already in use.';
             signupRedirect('../signup.php');
         }
+    }
+
+    if (isset($_SESSION['signup_otp_sent_at']) && time() - (int)$_SESSION['signup_otp_sent_at'] < 60) {
+        $_SESSION['error'] = 'Please wait one minute before requesting another verification code.';
+        signupRedirect('../signup.php');
     }
 
     $otp = random_int(100000, 999999);
@@ -96,6 +104,8 @@ try {
     $_SESSION['signup_otp'] = (string)$otp;
     $_SESSION['signup_pending_email'] = $email;
     $_SESSION['signup_otp_expires'] = $expiresAt;
+    $_SESSION['signup_otp_sent_at'] = time();
+    $_SESSION['signup_otp_attempts'] = 0;
     unset($_SESSION['error']);
 
     signupRedirect('verify.php');

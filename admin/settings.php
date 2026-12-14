@@ -15,8 +15,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = trim($_POST['institutional_email'] ?? '');
     $password = $_POST['new_password'] ?? '';
 
-    if ($name === '' || $email === '') {
+    if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $_SESSION['error'] = 'Display name and email address are required.';
+    } elseif ($password !== '' && strlen($password) < 8) {
+        $_SESSION['error'] = 'A new password must contain at least 8 characters.';
     } else {
         try {
             $pdo->prepare('UPDATE users SET full_name = ?, institutional_email = ? WHERE user_id = ?')
@@ -59,6 +61,7 @@ require __DIR__ . '/includes/head.php';
             </div>
 
             <form id="adminSettingsForm" class="row g-4" method="post" action="settings.php">
+                <?= csrfField() ?>
                 <input type="hidden" name="action" value="save_profile">
 
                 <div class="col-lg-7">

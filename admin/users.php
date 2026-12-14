@@ -211,6 +211,7 @@ require __DIR__ . '/includes/head.php';
                                             <i class="bi bi-pencil"></i>
                                         </button>
                                         <form method="post" action="users.php" class="d-inline">
+                                            <?= csrfField() ?>
                                             <input type="hidden" name="action" value="toggle_user">
                                             <input type="hidden" name="user_id" value="<?= adminEscape($u['user_id']) ?>">
                                             <button type="submit" class="btn btn-sm btn-outline-secondary" title="Toggle account status">
@@ -234,6 +235,7 @@ require __DIR__ . '/includes/head.php';
         <div class="modal fade" id="userModal" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
                 <form class="modal-content" id="userForm" method="post" action="users.php">
+                    <?= csrfField() ?>
                     <input type="hidden" name="action" value="save_user">
                     <input type="hidden" id="userId" name="user_id">
 

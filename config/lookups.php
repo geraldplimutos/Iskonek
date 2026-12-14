@@ -18,7 +18,7 @@ const CATEGORIES = [
     'Accessories'         => ['ring', 'singsing', 'necklace', 'bracelet', 'watch', 'relo', 'eyeglasses', 'glasses', 'shades', 'cap', 'hat', 'lanyard', 'keychain', 'scarf'],
 ];
 
-// Stored status is only Open or Completed. The label depends on the report type so students understand it.
+// Student-facing status is normalized to Open or Completed; labels vary by report type.
 const STATUS_LABELS = [
     'Lost'  => ['Open' => 'Still missing',     'Completed' => 'Found'],
     'Found' => ['Open' => 'Waiting for owner', 'Completed' => 'Claimed'],

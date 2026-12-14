@@ -2,6 +2,9 @@
 /* Handles "mark as found/claimed" and "undo". Only the owner of a report may change it. */
 require __DIR__ . '/includes/init.php';
 requireLogin();
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireValidCsrfToken();
+}
 
 $id = (int) ($_POST['id'] ?? 0);
 $report = getReport($id);

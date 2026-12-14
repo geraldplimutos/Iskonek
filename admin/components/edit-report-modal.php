@@ -32,6 +32,7 @@
             <div class="modal-body p-4">
 
                 <form id="editReportForm" method="post" action="reports.php">
+                    <?= csrfField() ?>
 
                     <input type="hidden" name="action" value="edit_report">
                     <input type="hidden" id="editReportPk" name="report_id">
@@ -52,6 +53,14 @@
                             <div class="col-md-6">
                                 <label for="editCategory" class="form-label fw-semibold">Category</label>
                                 <input type="text" class="form-control" id="editCategory" name="category" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="editBrand" class="form-label fw-semibold">Brand</label>
+                                <input type="text" class="form-control" id="editBrand" name="brand" maxlength="100">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="editColor" class="form-label fw-semibold">Color</label>
+                                <input type="text" class="form-control" id="editColor" name="item_color" maxlength="100">
                             </div>
 
                             <div class="col-12">

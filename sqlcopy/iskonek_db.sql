@@ -174,7 +174,12 @@ CREATE TABLE public.item_custody (
     received_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     is_currently_held boolean DEFAULT true NOT NULL,
     released_by integer,
-    released_at timestamp without time zone
+    released_at timestamp without time zone,
+    claimant_name character varying(150),
+    claimant_student_id character varying(50),
+    claimant_email character varying(254),
+    release_remarks text,
+    receipt_sent_at timestamp without time zone
 );
 
 
@@ -262,9 +267,13 @@ CREATE TABLE public.reports (
     date_occurred date NOT NULL,
     location character varying(200) NOT NULL,
     photo_path character varying(255),
-    status character varying(30) DEFAULT 'Open'::character varying NOT NULL,
+    status character varying(30) DEFAULT 'Active'::character varying NOT NULL,
     created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    brand character varying(100),
+    item_color character varying(100),
+    show_email boolean DEFAULT false NOT NULL,
+    show_contact boolean DEFAULT false NOT NULL,
     CONSTRAINT reports_report_type_check CHECK (((report_type)::text = ANY ((ARRAY['Lost'::character varying, 'Found'::character varying])::text[])))
 );
 
@@ -352,6 +361,12 @@ CREATE TABLE public.users (
     role character varying(20) NOT NULL,
     account_status character varying(30) DEFAULT 'Pending'::character varying NOT NULL,
     created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    student_number character varying(50),
+    first_name character varying(100),
+    last_name character varying(100),
+    contact character varying(30),
+    program character varying(100),
+    section character varying(50),
     CONSTRAINT users_role_check CHECK (((role)::text = ANY ((ARRAY['Student'::character varying, 'Admin'::character varying])::text[])))
 );
 
@@ -554,9 +569,9 @@ INSERT INTO public.category_keywords VALUES (23, 5, 'notebook');
 -- Data for Name: reports; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-INSERT INTO public.reports VALUES (1, 2, 3, 'Lost', 'Black wallet', 'MARAMING LAMAN YAN PAKIBALIK', '2026-12-01', 'NB 304', 'uploads/item_6b1e80d6417dd.jpg', 'Open', '2026-12-13 19:26:14.272995', '2026-12-13 19:26:14.272995');
-INSERT INTO public.reports VALUES (3, 2, 3, 'Lost', 'Black wallet', 'PLZZ PAKIBALIK', '2026-12-13', 'NB 304', 'uploads/item_6b1e91d42ebf9.jpg', 'Active', '2026-12-13 20:38:44.195371', '2026-12-13 20:38:44.195371');
-INSERT INTO public.reports VALUES (5, 2, 3, 'Lost', 'test', 'AKO YUNG ADMIN -ADMIN', '2020-03-11', 'test', 'bakit iamge url', 'Active', '2026-12-13 20:48:19.523544', '2026-12-13 21:08:19.913092');
+INSERT INTO public.reports (report_id, user_id, category_id, report_type, item_name, description, date_occurred, location, photo_path, status, created_at, updated_at) VALUES (1, 2, 3, 'Lost', 'Black wallet', 'MARAMING LAMAN YAN PAKIBALIK', '2026-12-01', 'NB 304', 'uploads/item_6b1e80d6417dd.jpg', 'Active', '2026-12-13 19:26:14.272995', '2026-12-13 19:26:14.272995');
+INSERT INTO public.reports (report_id, user_id, category_id, report_type, item_name, description, date_occurred, location, photo_path, status, created_at, updated_at) VALUES (3, 2, 3, 'Lost', 'Black wallet', 'PLZZ PAKIBALIK', '2026-12-13', 'NB 304', 'uploads/item_6b1e91d42ebf9.jpg', 'Active', '2026-12-13 20:38:44.195371', '2026-12-13 20:38:44.195371');
+INSERT INTO public.reports (report_id, user_id, category_id, report_type, item_name, description, date_occurred, location, photo_path, status, created_at, updated_at) VALUES (5, 2, 3, 'Lost', 'test', 'AKO YUNG ADMIN -ADMIN', '2020-03-11', 'test', 'bakit iamge url', 'Active', '2026-12-13 20:48:19.523544', '2026-12-13 21:08:19.913092');
 
 
 --
@@ -573,9 +588,9 @@ INSERT INTO public.reports VALUES (5, 2, 3, 'Lost', 'test', 'AKO YUNG ADMIN -ADM
 -- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-INSERT INTO public.users VALUES (1, 'FaMO Administrator', 'famo.admin@pup.edu.ph', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Admin', 'Active', '2026-12-13 17:34:36.337096');
-INSERT INTO public.users VALUES (3, 'TEST TEST', 'limutosgerald@gmail.com', '$2y$10$oZ78MRBW4GwcP4463e3.JO5lOBgAC2KH5hv.I3FUJuw7Ob2z7yfRu', 'Student', 'Active', '2026-12-13 18:18:20.126547');
-INSERT INTO public.users VALUES (2, 'Gerald Limutos', 'geraldplimutos@iskolarngbayan.pup.edu.ph', '$2y$10$Tjwy4uKHG35G5ICTefF1Eudz7SrnOSRrwMcm4g9IrzRN5nzef6nna', 'Student', 'Active', '2026-12-13 17:58:37.517354');
+INSERT INTO public.users (user_id, full_name, institutional_email, password_hash, role, account_status, created_at) VALUES (1, 'FaMO Administrator', 'famo.admin@pup.edu.ph', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Admin', 'Active', '2026-12-13 17:34:36.337096');
+INSERT INTO public.users (user_id, full_name, institutional_email, password_hash, role, account_status, created_at) VALUES (3, 'TEST TEST', 'limutosgerald@gmail.com', '$2y$10$oZ78MRBW4GwcP4463e3.JO5lOBgAC2KH5hv.I3FUJuw7Ob2z7yfRu', 'Student', 'Active', '2026-12-13 18:18:20.126547');
+INSERT INTO public.users (user_id, full_name, institutional_email, password_hash, role, account_status, created_at) VALUES (2, 'Gerald Limutos', 'geraldplimutos@iskolarngbayan.pup.edu.ph', '$2y$10$Tjwy4uKHG35G5ICTefF1Eudz7SrnOSRrwMcm4g9IrzRN5nzef6nna', 'Student', 'Active', '2026-12-13 17:58:37.517354');
 
 
 --
@@ -705,15 +720,6 @@ ALTER TABLE ONLY public.item_custody
 
 
 --
--- TOC entry 4942 (class 2606 OID 19154)
--- Name: item_custody item_custody_report_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.item_custody
-    ADD CONSTRAINT item_custody_report_id_key UNIQUE (report_id);
-
-
---
 -- TOC entry 4948 (class 2606 OID 19211)
 -- Name: notifications notifications_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
@@ -789,7 +795,6 @@ CREATE INDEX idx_reports_status_type ON public.reports USING btree (status, repo
 
 CREATE INDEX idx_reports_user_id ON public.reports USING btree (user_id);
 
-
 --
 -- TOC entry 4943 (class 1259 OID 19195)
 -- Name: idx_status_history_report_id; Type: INDEX; Schema: public; Owner: postgres
@@ -804,6 +809,12 @@ CREATE INDEX idx_status_history_report_id ON public.status_history USING btree (
 --
 
 CREATE UNIQUE INDEX idx_users_email_lower ON public.users USING btree (lower((institutional_email)::text));
+
+CREATE UNIQUE INDEX item_custody_one_current_record ON public.item_custody USING btree (report_id) WHERE is_currently_held = true;
+CREATE UNIQUE INDEX users_student_number_unique ON public.users USING btree (upper((student_number)::text)) WHERE student_number IS NOT NULL AND student_number::text <> ''::text;
+CREATE INDEX idx_reports_user_created ON public.reports USING btree (user_id, created_at DESC);
+CREATE INDEX idx_reports_status_created ON public.reports USING btree (status, created_at DESC);
+CREATE INDEX idx_notifications_user_read_created ON public.notifications USING btree (user_id, is_read, created_at DESC);
 
 
 --
@@ -848,7 +859,6 @@ ALTER TABLE ONLY public.item_custody
 
 ALTER TABLE ONLY public.item_custody
     ADD CONSTRAINT item_custody_released_by_fkey FOREIGN KEY (released_by) REFERENCES public.users(user_id) ON DELETE RESTRICT;
-
 
 --
 -- TOC entry 4956 (class 2606 OID 19155)

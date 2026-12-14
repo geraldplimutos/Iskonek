@@ -1,8 +1,10 @@
 <?php
 declare(strict_types=1);
 
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
+require_once __DIR__ . '/../config/security.php';
+startAppSession();
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireValidCsrfToken();
 }
 require_once __DIR__ . '/../config/db.php';
 
@@ -57,6 +59,7 @@ if (!in_array($user['role'], ['Admin', 'Student'], true)) {
 }
 
 session_regenerate_id(true);
+$_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 $_SESSION['user_id'] = (int)$user['user_id'];
 $_SESSION['full_name'] = (string)$user['full_name'];
 $_SESSION['role'] = (string)$user['role'];

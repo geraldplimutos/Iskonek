@@ -1,4 +1,7 @@
-<?php if (session_status() === PHP_SESSION_NONE) session_start(); ?>
+<?php
+require_once __DIR__ . '/../config/security.php';
+startAppSession();
+?>
 <!doctype html>
 <html lang="en">
 <head>

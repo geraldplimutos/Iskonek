@@ -181,6 +181,7 @@ require __DIR__ . '/includes/head.php';
                                             <i class="bi bi-pencil"></i>
                                         </button>
                                         <form method="post" action="notifications.php" class="d-inline">
+                                            <?= csrfField() ?>
                                             <input type="hidden" name="action" value="toggle_read">
                                             <input type="hidden" name="notification_id" value="<?= adminEscape($n['notification_id']) ?>">
                                             <button type="submit" class="btn btn-sm btn-outline-secondary" title="Toggle read state">
@@ -188,6 +189,7 @@ require __DIR__ . '/includes/head.php';
                                             </button>
                                         </form>
                                         <form method="post" action="notifications.php" class="d-inline">
+                                            <?= csrfField() ?>
                                             <input type="hidden" name="action" value="delete_notification">
                                             <input type="hidden" name="notification_id" value="<?= adminEscape($n['notification_id']) ?>">
                                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
@@ -211,6 +213,7 @@ require __DIR__ . '/includes/head.php';
         <div class="modal fade" id="notificationModal" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
                 <form class="modal-content" id="notificationForm" method="post" action="notifications.php">
+                    <?= csrfField() ?>
                     <input type="hidden" name="action" value="save_notification">
                     <input type="hidden" id="notificationId" name="notification_id">
 

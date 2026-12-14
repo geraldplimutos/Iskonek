@@ -1,7 +1,9 @@
 <?php
 /** Database-backed authorization guard. Include this before rendering any admin page. */
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
+require_once __DIR__ . '/../../config/security.php';
+startAppSession();
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireValidCsrfToken();
 }
 require_once __DIR__ . '/../../config/db.php';
 

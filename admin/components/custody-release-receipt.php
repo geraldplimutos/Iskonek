@@ -100,6 +100,11 @@
                     </tr>
 
                     <tr>
+                        <th>Email</th>
+                        <td id="receiptClaimantEmail">claimant@example.com</td>
+                    </tr>
+
+                    <tr>
                         <th>Date Released</th>
                         <td id="receiptDateClaimed">December 12, 2026</td>
                     </tr>

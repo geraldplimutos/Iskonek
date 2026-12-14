@@ -1,3 +1,3 @@
 <?php
-header('Location: ../auth/logout.php');
+require __DIR__ . '/../auth/logout.php';
 exit;

@@ -4,6 +4,7 @@ requireLogin();
 $user = currentUser();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireValidCsrfToken();
     markNotificationsRead($user['id']);
     redirect('notifications.php');
 }
@@ -21,7 +22,7 @@ require __DIR__ . '/includes/header.php';
                 <p class="page-intro">Updates about your reports.</p>
             </div>
             <?php if (countUnread($user['id'])): ?>
-                <form method="post"><button class="btn btn-outline-brand" type="submit">Mark all as read</button></form>
+                <form method="post"><?= csrfField() ?><button class="btn btn-outline-brand" type="submit">Mark all as read</button></form>
             <?php endif; ?>
         </div>
     </section>

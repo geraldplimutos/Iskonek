@@ -6,6 +6,7 @@ $currentUser = currentUser();
 $adminMode = ($currentUser['role'] ?? '') === 'Admin' && ($_GET['source'] ?? '') === 'admin';
 $errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireValidCsrfToken();
     $in = postData();
     $photo = $_FILES['photo'] ?? null;
     $errors = validateReport($in, $photo);
@@ -18,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     if (!$errors) {
-        $id = createReport($in, $path, currentUser()['id']);
+        $id = createReport($in, $path, currentUser()['id'], $adminMode);
         if ($adminMode) {
             $_SESSION['success'] = 'Report #' . $id . ' was posted successfully.';
             redirect('../admin/reports.php');
@@ -49,6 +50,7 @@ require __DIR__ . '/includes/header.php';
         <div class="container form-panel">
             <form method="post" enctype="multipart/form-data" id="reportForm" class="panel row g-3"
                   data-keywords="<?= e(json_encode(CATEGORIES)) ?>">
+                <?= csrfField() ?>
 
                 <div class="col-12">
                     <label class="form-label d-block">What happened?</label>

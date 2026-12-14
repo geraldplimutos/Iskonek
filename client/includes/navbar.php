@@ -32,7 +32,12 @@ if ($user) $links += ['report' => ['report-new.php', 'Report an Item'], 'mine' =
                             <li><span class="dropdown-item-text small"><strong><?= e($user['first_name'] . ' ' . $user['last_name']) ?></strong><br><?= e($user['program'] . ' ' . $user['section']) ?></span></li>
                             <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item" href="my-reports.php">My Reports</a></li>
-                            <li><a class="dropdown-item" href="logout.php">Log out</a></li>
+                            <li>
+                                <form method="post" action="../auth/logout.php">
+                                    <?= csrfField() ?>
+                                    <button class="dropdown-item" type="submit">Log out</button>
+                                </form>
+                            </li>
                         </ul>
                     </li>
                 <?php else: ?>

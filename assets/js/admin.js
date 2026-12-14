@@ -89,6 +89,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
         form.method = 'post';
         form.action = window.location.pathname;
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+        if (csrfToken) {
+            fields = Object.assign({ csrf_token: csrfToken }, fields);
+        }
 
         Object.entries(Object.assign({ action }, fields)).forEach(([name, value]) => {
             const input = document.createElement('input');
@@ -212,6 +216,8 @@ document.addEventListener('DOMContentLoaded', function () {
             editReportPk: data.pk,
             editItem: data.item,
             editCategory: data.category,
+            editBrand: data.brand,
+            editColor: data.color,
             editLocation: data.location,
             editDate: data.date,
             editReporter: data.reporter,
@@ -655,32 +661,29 @@ document.addEventListener('DOMContentLoaded', function () {
 
         setText('detailCustodyClaimedBy', data.claimedBy);
         setText('detailCustodyClaimantStudentId', data.claimantStudentId);
+        setText('detailCustodyClaimantEmail', data.claimantEmail);
         setText('detailCustodyDateClaimed', formatDate(data.dateClaimed));
         setText('detailCustodyReleaseRemarks', data.releaseRemarks);
 
-        setValue('custodyClaimantName', data.claimedBy);
-        setValue('custodyClaimantStudentId', data.claimantStudentId);
-        setValue('custodyDateClaimed', data.dateClaimed || getLocalDateValue());
-        setValue('custodyReleaseRemarks', data.releaseRemarks);
-
+        setValue('custodyClaimantName', isClaimed ? (data.claimantName || data.claimedBy) : '');
+        setValue('custodyClaimantStudentId', isClaimed ? data.claimantStudentId : '');
+        setValue('custodyClaimantEmail', isClaimed ? data.claimantEmail : '');
+        setValue('custodyDateClaimed', isClaimed && data.dateClaimed ? data.dateClaimed : getLocalDateValue());
+        setValue('custodyReleaseRemarks', isClaimed ? data.releaseRemarks : '');
         setValue('editCustodyStatus', data.status || 'Available');
 
         getElement('editCustodyStatus')?.classList.add('d-none');
-        getElement('custodyClaimForm')?.classList.add('d-none');
+        getElement('custodyClaimForm')?.classList.toggle('d-none', isClaimed);
 
         const statusButton = getElement('updateCustodyStatusBtn');
 
         if (statusButton) {
-            statusButton.classList.remove('d-none');
-
-            statusButton.innerHTML = `
-                <i class="bi bi-arrow-repeat me-1"></i>
-                Update Status
-            `;
+            statusButton.classList.toggle('d-none', !isClaimed);
+            statusButton.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Reopen Custody';
         }
 
         getElement('confirmCustodyClaimBtn')
-            ?.classList.add('d-none');
+            ?.classList.toggle('d-none', isClaimed);
 
         setCustodyEditMode(false);
 
@@ -704,7 +707,8 @@ document.addEventListener('DOMContentLoaded', function () {
             });
 
         getElement('editCustodyStatus')?.classList.add('d-none');
-        getElement('custodyClaimForm')?.classList.add('d-none');
+        const isClaimed = activeCustodyButton?.dataset.status === 'Claimed';
+        getElement('custodyClaimForm')?.classList.toggle('d-none', isEditing || isClaimed);
 
         getElement('editCustodyFromDetailsBtn')
             ?.classList.toggle('d-none', isEditing);
@@ -719,10 +723,10 @@ document.addEventListener('DOMContentLoaded', function () {
             ?.classList.toggle('d-none', isEditing);
 
         getElement('updateCustodyStatusBtn')
-            ?.classList.toggle('d-none', isEditing);
+            ?.classList.toggle('d-none', isEditing || !isClaimed);
 
         getElement('confirmCustodyClaimBtn')
-            ?.classList.add('d-none');
+            ?.classList.toggle('d-none', isEditing || isClaimed);
     }
 
     function populateCustodyEditFields(data) {
@@ -859,8 +863,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!statusSelect) return;
 
             if (statusSelect.classList.contains('d-none')) {
-                statusSelect.value =
-                    activeCustodyButton.dataset.status || 'Available';
+                statusSelect.value = 'Available';
 
                 statusSelect.classList.remove('d-none');
 
@@ -880,13 +883,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 this.innerHTML = `
                     <i class="bi bi-arrow-repeat me-1"></i>
-                    Update Status
+                    Reopen Custody
                 `;
 
                 return;
             }
 
-            if (!confirm(`Change custody status from ${oldStatus} to ${newStatus}?`)) {
+            if (!confirm(`Reopen custody for this item?`)) {
                 return;
             }
 
@@ -904,31 +907,31 @@ document.addEventListener('DOMContentLoaded', function () {
     getElement('confirmCustodyClaimBtn')
         ?.addEventListener('click', function () {
 
-            if (!activeCustodyButton) return;
+            if (!activeCustodyButton || activeCustodyButton.dataset.status !== 'Available') return;
 
-            const claimantName =
-                getElement('custodyClaimantName')?.value.trim() || '';
+            const claimantName = getElement('custodyClaimantName')?.value.trim() || '';
+            const claimantStudentId = getElement('custodyClaimantStudentId')?.value.trim() || '';
+            const claimantEmailInput = getElement('custodyClaimantEmail');
+            const claimantEmail = claimantEmailInput?.value.trim() || '';
+            const dateClaimed = getElement('custodyDateClaimed')?.value || '';
+            const releaseRemarks = getElement('custodyReleaseRemarks')?.value.trim() || '';
 
-            const claimantStudentId =
-                getElement('custodyClaimantStudentId')?.value.trim() || '';
-
-            const dateClaimed =
-                getElement('custodyDateClaimed')?.value || '';
-
-            const releaseRemarks =
-                getElement('custodyReleaseRemarks')?.value.trim() || '';
-
-            if (!claimantName || !claimantStudentId || !dateClaimed) {
-                alert('Please complete the claimant name, student ID, and release date.');
+            if (!claimantName || !claimantStudentId || !dateClaimed || !claimantEmailInput?.checkValidity()) {
+                alert('Please enter the claimant name, student ID, a valid email address, and release date.');
                 return;
             }
 
-            if (!confirm(`Confirm release of this item to ${claimantName}?`)) {
+            if (!confirm(`Confirm release of this item to ${claimantName} and email the receipt?`)) {
                 return;
             }
 
             submitPost('claim_custody', {
-                custody_id: activeCustodyButton.dataset.pk || ''
+                custody_id: activeCustodyButton.dataset.pk || '',
+                claimant_name: claimantName,
+                claimant_student_id: claimantStudentId,
+                claimant_email: claimantEmail,
+                date_claimed: dateClaimed,
+                release_remarks: releaseRemarks
             });
         });
 
@@ -960,10 +963,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 setText('receiptDateReceived', formatDate(data.dateReceived));
                 setText('receiptClaimantName', data.claimedBy);
                 setText('receiptStudentId', data.claimantStudentId);
+                setText('receiptClaimantEmail', data.claimantEmail);
                 setText('receiptDateClaimed', formatDate(data.dateClaimed));
                 setText('receiptRemarks', data.releaseRemarks, 'Item successfully released.');
                 setText('receiptClaimantSignatureName', data.claimedBy);
-                setText('receiptReceivedBy', data.receivedBy);
+                setText('receiptReceivedBy', data.releasedBy);
             }
 
             window.print();

@@ -2,17 +2,16 @@
 
 declare(strict_types=1);
 
-// Replace these placeholders with your Gmail address and a NEW Gmail App Password.
-// Do not use the App Password that was previously pasted into the chat; revoke it first.
-define('SMTP_EMAIL', 'limutosgerald@gmail.com');
-define('SMTP_APP_PASSWORD', 'zsce wtul frqr gini');
+define('SMTP_EMAIL', getenv('ISKONEK_SMTP_EMAIL') ?: 'limutosgerald@gmail.com');
+define('SMTP_APP_PASSWORD', getenv('ISKONEK_SMTP_APP_PASSWORD') ?: 'zsce wtul frqr gini');
 
-function send_otp_email(string $to, int $otp): bool
+function send_text_email(string $to, string $subject, string $body): bool
 {
     if (!filter_var(SMTP_EMAIL, FILTER_VALIDATE_EMAIL)
         || !filter_var($to, FILTER_VALIDATE_EMAIL)
-        || SMTP_APP_PASSWORD === 'YOUR_NEW_GMAIL_APP_PASSWORD') {
-        error_log('ISKONEK mail: Configure a valid sender email and Gmail App Password in config/mail.php.');
+        || SMTP_APP_PASSWORD === ''
+        || preg_match('/[\r\n]/', $subject)) {
+        error_log('ISKONEK mail: Configure valid sender credentials and recipient details.');
         return false;
     }
 
@@ -56,15 +55,16 @@ function send_otp_email(string $to, int $otp): bool
         }
         if (strpos($command('DATA'), '354') !== 0) throw new RuntimeException('SMTP DATA command failed.');
 
+        $body = str_replace(["\r\n", "\r"], "\n", $body);
+        $body = str_replace("\n", "\r\n", $body);
         $message = 'From: ISKONEK <' . SMTP_EMAIL . ">\r\n"
             . "To: <$to>\r\n"
-            . "Subject: ISKONEK Verification Code\r\n"
+            . "Subject: $subject\r\n"
             . "MIME-Version: 1.0\r\n"
-            . "Content-Type: text/plain; charset=UTF-8\r\n\r\n"
-            . "Your ISKONEK verification code is: $otp\r\n"
-            . "This code expires in 10 minutes. If you did not request this, ignore this email.\r\n";
+            . "Content-Type: text/plain; charset=UTF-8\r\n"
+            . "Content-Transfer-Encoding: 8bit\r\n\r\n"
+            . $body . "\r\n";
 
-        // SMTP requires a leading dot in message lines to be doubled.
         $message = preg_replace('/(?m)^\\./', '..', $message);
         fwrite($smtp, $message . "\r\n.\r\n");
         $accepted = $read();
@@ -77,4 +77,14 @@ function send_otp_email(string $to, int $otp): bool
         fclose($smtp);
         return false;
     }
+}
+
+function send_otp_email(string $to, int $otp): bool
+{
+    return send_text_email(
+        $to,
+        'ISKONEK Verification Code',
+        "Your ISKONEK verification code is: $otp\n"
+            . "This code expires in 10 minutes. If you did not request this, ignore this email."
+    );
 }
