@@ -448,8 +448,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // ==========================================
 
     const custodyStatusClasses = {
-        Available: 'bg-success-subtle text-success',
-        Claimed: 'bg-primary-subtle text-primary',
+        Available: 'bg-primary-subtle text-primary',
+        Claimed: 'bg-success-subtle text-success',
         Disposed: 'bg-secondary-subtle text-secondary'
     };
 
@@ -1095,7 +1095,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 const statusClasses = {
                     Claimed: 'bg-success-subtle text-success',
-                    Resolved: 'bg-primary-subtle text-primary',
+                    Resolved: 'bg-success-subtle text-success',
                     Archived: 'bg-secondary-subtle text-secondary'
                 };
 

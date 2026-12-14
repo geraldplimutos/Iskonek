@@ -252,8 +252,8 @@ function custodyEscape($value)
 function getCustodyStatusClass($status)
 {
     return match ($status) {
-        'Available' => 'bg-success-subtle text-success',
-        'Claimed' => 'bg-primary-subtle text-primary',
+        'Available' => 'bg-primary-subtle text-primary',
+        'Claimed' => 'bg-success-subtle text-success',
         default => 'bg-light text-dark'
     };
 }

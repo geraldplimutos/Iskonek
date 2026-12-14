@@ -95,16 +95,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
 
-            $heldCheck = $pdo->prepare('SELECT custody_id FROM item_custody WHERE report_id = ? AND is_currently_held = TRUE LIMIT 1');
-            $heldCheck->execute([$reportId]);
-            $heldCustodyId = $heldCheck->fetchColumn();
-            if ($reportType === 'Lost' && $heldCustodyId !== false) {
+            $heldCustodyId = adminHeldCustodyId($pdo, $reportId);
+            if ($reportType === 'Lost' && $heldCustodyId) {
                 $_SESSION['error'] = 'Release the item from FaMO custody before changing this report to Lost.';
                 header('Location: reports.php');
                 exit;
             }
-            if ($status === 'Resolved' && $heldCustodyId !== false) {
-                $_SESSION['error'] = 'Use the claimant form to release an item currently held by FaMO.';
+            if (($heldCustodyId && $status !== 'In Custody')
+                || ($reportType === 'Found' && $status === 'Resolved' && adminNormalizeReportStatus($oldStatus) !== 'Resolved')) {
+                $_SESSION['error'] = 'A Found item must be released through Item Custody with the claimant form.';
                 header('Location: reports.php');
                 exit;
             }
@@ -131,7 +130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     adminNotify($pdo, $reportId, 'Your report status was updated to ' . adminStatusLabel($status) . '.');
                 }
 
-                if ($status === 'In Custody' && $reportType === 'Found' && $heldCustodyId === false) {
+                if ($status === 'In Custody' && $reportType === 'Found' && !$heldCustodyId) {
                     $addCustody = $pdo->prepare('INSERT INTO item_custody (report_id, received_by) VALUES (?, ?) RETURNING custody_id');
                     $addCustody->execute([$reportId, $_SESSION['user_id']]);
                     $newCustodyId = (int) $addCustody->fetchColumn();
@@ -152,8 +151,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (($action === 'archive_report' || $action === 'restore_report') && $reportId > 0) {
-        adminArchiveReport($pdo, $reportId, $action === 'archive_report');
-        $_SESSION['success'] = $action === 'archive_report' ? 'Report archived.' : 'Report restored.';
+        $error = adminArchiveReport($pdo, $reportId, $action === 'archive_report');
+        $_SESSION[$error ? 'error' : 'success'] = $error ?? ($action === 'archive_report' ? 'Report archived.' : 'Report restored.');
     }
 
     if ($action === 'delete_report' && $reportId > 0) {

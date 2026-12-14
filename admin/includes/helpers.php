@@ -56,9 +56,28 @@ if (!function_exists('adminUnreadNotificationCount')) {
     function adminUnreadNotificationCount(PDO $pdo): int {
         static $count = null;
         if ($count === null) {
-            $count = (int)$pdo->query('SELECT COUNT(*) FROM notifications WHERE is_read = FALSE')->fetchColumn();
+            $stmt = $pdo->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = FALSE');
+            $stmt->execute([$_SESSION['user_id']]);
+            $count = (int)$stmt->fetchColumn();
         }
         return $count;
+    }
+}
+if (!function_exists('adminBellNotifications')) {
+    /** The signed-in admin's latest unread notifications, for the topbar bell. */
+    function adminBellNotifications(PDO $pdo, int $limit = 6): array {
+        $stmt = $pdo->prepare('SELECT notification_id, message, created_at FROM notifications WHERE user_id = ? AND is_read = FALSE ORDER BY notification_id DESC LIMIT ' . $limit);
+        $stmt->execute([$_SESSION['user_id']]);
+        return $stmt->fetchAll();
+    }
+}
+if (!function_exists('adminHeldCustodyId')) {
+    /** The open FaMO custody record of a report, or null when FaMO is not holding it. */
+    function adminHeldCustodyId(PDO $pdo, int $reportId): ?int {
+        $stmt = $pdo->prepare('SELECT custody_id FROM item_custody WHERE report_id = ? AND is_currently_held = TRUE LIMIT 1');
+        $stmt->execute([$reportId]);
+        $id = $stmt->fetchColumn();
+        return $id === false ? null : (int)$id;
     }
 }
 if (!function_exists('adminStatusClass')) {
@@ -78,11 +97,13 @@ if (!function_exists('adminParseId')) {
     }
 }
 if (!function_exists('adminArchiveReport')) {
-    function adminArchiveReport(PDO $pdo, int $reportId, bool $archive): void {
+    /** Returns an error message, or null on success. */
+    function adminArchiveReport(PDO $pdo, int $reportId, bool $archive): ?string {
         $stmt = $pdo->prepare('SELECT status FROM reports WHERE report_id = ?');
         $stmt->execute([$reportId]);
         $oldStatus = $stmt->fetchColumn();
-        if ($oldStatus === false) return;
+        if ($oldStatus === false) return 'Report not found.';
+        if ($archive && adminHeldCustodyId($pdo, $reportId)) return 'FaMO is holding this item. Release it with the claimant form before archiving.';
 
         if ($archive) {
             $newStatus = 'Archived';
@@ -94,12 +115,13 @@ if (!function_exists('adminArchiveReport')) {
             $activity = 'Restored report';
         }
 
-        if ($newStatus === $oldStatus) return;
+        if ($newStatus === $oldStatus) return null;
 
         $pdo->prepare('UPDATE reports SET status = ? WHERE report_id = ?')->execute([$newStatus, $reportId]);
         adminStatusHistory($pdo, $reportId, $oldStatus, $newStatus);
         adminNotify($pdo, $reportId, 'Your report status was updated to ' . $newStatus . '.');
         adminLog($pdo, $activity, 'report', $reportId);
+        return null;
     }
 }
 if (!function_exists('adminFlash')) {

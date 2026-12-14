@@ -9,6 +9,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect('notifications.php');
 }
 
+if (isset($_GET['read'])) {
+    $reportId = markNotificationRead($user['id'], (int) $_GET['read']);
+    redirect($reportId ? "report-view.php?id=$reportId" : 'notifications.php');
+}
+
 $notifications = getNotifications($user['id']);
 $pageTitle = 'Notifications | ISKONEK';
 require __DIR__ . '/includes/header.php';
@@ -34,7 +39,7 @@ require __DIR__ . '/includes/header.php';
             <?php else: ?>
                 <div class="panel p-0 overflow-hidden">
                     <?php foreach ($notifications as $note): ?>
-                        <a class="note-item <?= $note['is_read'] ? '' : 'unread' ?>" href="<?= $note['report_id'] ? 'report-view.php?id=' . $note['report_id'] : '#' ?>">
+                        <a class="note-item <?= $note['is_read'] ? '' : 'unread' ?>" href="notifications.php?read=<?= $note['id'] ?>">
                             <span class="note-dot"></span>
                             <span><?= e($note['message']) ?><small class="d-block text-muted fw-normal"><?= timeAgo($note['created_at']) ?></small></span>
                         </a>

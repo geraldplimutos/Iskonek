@@ -148,6 +148,7 @@ function createReport(array $in, ?string $photo, int $userId, bool $adminCreated
             $history->execute([$id, $userId, 'Active', 'In Custody', 'Item posted by FaMO and received into custody']);
         } elseif (!$adminCreated) {
             addNotification($userId,"Your {$in['type']} report \"{$in['name']}\" was posted.",$id);
+            notifyAdmins("New {$in['type']} report: {$in['name']}.", $id);
         }
 
         $db->commit();
@@ -189,6 +190,9 @@ function setReportStatus(int $id,string $status,int $changedBy): void {
     }
 }
 function addNotification(int $userId,string $message,?int $reportId=null): void { $s=db()->prepare('INSERT INTO notifications(user_id,report_id,message) VALUES(?,?,?)');$s->execute([$userId,$reportId,$message]); }
+/** Tells every active admin about something that needs FaMO's attention. */
+function notifyAdmins(string $message, int $reportId): void { $s=db()->prepare("INSERT INTO notifications(user_id,report_id,message) SELECT user_id,?,? FROM users WHERE role='Admin' AND account_status='Active'");$s->execute([$reportId,$message]); }
 function getNotifications(int $userId): array { $s=db()->prepare('SELECT notification_id AS id,user_id,report_id,message,is_read,created_at FROM notifications WHERE user_id=? ORDER BY created_at DESC,notification_id DESC');$s->execute([$userId]);return $s->fetchAll(); }
 function countUnread(int $userId): int { $s=db()->prepare('SELECT COUNT(*) FROM notifications WHERE user_id=? AND is_read=FALSE');$s->execute([$userId]);return (int)$s->fetchColumn(); }
+function markNotificationRead(int $userId,int $id): ?int { $s=db()->prepare('UPDATE notifications SET is_read=TRUE WHERE notification_id=? AND user_id=? RETURNING report_id');$s->execute([$id,$userId]);return ($reportId=$s->fetchColumn()) ? (int)$reportId : null; }
 function markNotificationsRead(int $userId): void { $s=db()->prepare('UPDATE notifications SET is_read=TRUE WHERE user_id=?');$s->execute([$userId]); }

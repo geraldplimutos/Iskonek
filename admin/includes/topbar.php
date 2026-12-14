@@ -27,16 +27,28 @@ $adminInitial = function_exists('mb_substr') ? mb_strtoupper(mb_substr($adminDis
 
     <div class="topbar-right">
 
-        <a class="topbar-icon-button position-relative"
-           href="notifications.php"
-           title="Notifications"
-           aria-label="Notifications<?= $adminUnreadCount > 0 ? ', ' . $adminUnreadCount . ' unread' : '' ?>">
-            <i class="bi bi-bell"></i>
-            <?php if ($adminUnreadCount > 0): ?>
-                <span class="notification-indicator" aria-hidden="true"></span>
-                <span class="visually-hidden"><?= $adminUnreadCount ?> unread notifications</span>
-            <?php endif; ?>
-        </a>
+        <div class="dropdown">
+            <button class="topbar-icon-button" type="button" data-bs-toggle="dropdown" aria-expanded="false"
+                    aria-label="Notifications<?= $adminUnreadCount ? ', ' . $adminUnreadCount . ' unread' : '' ?>">
+                <i class="bi bi-bell"></i>
+                <?php if ($adminUnreadCount): ?><span class="notification-indicator"><?= $adminUnreadCount > 9 ? '9+' : $adminUnreadCount ?></span><?php endif; ?>
+            </button>
+            <div class="dropdown-menu dropdown-menu-end notification-menu p-0">
+                <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
+                    <strong class="small">Notifications</strong>
+                    <?php if ($adminUnreadCount): ?>
+                        <form method="post" action="notification-open.php"><?= csrfField() ?><button class="btn btn-link btn-sm p-0 text-danger">Mark all as read</button></form>
+                    <?php endif; ?>
+                </div>
+                <?php foreach (adminBellNotifications($pdo) as $note): ?>
+                    <form method="post" action="notification-open.php">
+                        <?= csrfField() ?><input type="hidden" name="id" value="<?= (int)$note['notification_id'] ?>">
+                        <button class="dropdown-item notification-item"><?= adminEscape($note['message']) ?><small><?= adminDate($note['created_at'], 'M d, g:i A') ?></small></button>
+                    </form>
+                <?php endforeach; ?>
+                <?php if (!$adminUnreadCount): ?><p class="text-muted small text-center m-0 py-4">You're all caught up.</p><?php endif; ?>
+            </div>
+        </div>
 
         <div class="topbar-divider"></div>
 

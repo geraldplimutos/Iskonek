@@ -18,8 +18,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $reportId = (int) ($_POST['report_id'] ?? 0);
 
     if (($action === 'archive_report' || $action === 'restore_report') && $reportId > 0) {
-        adminArchiveReport($pdo, $reportId, $action === 'archive_report');
-        $_SESSION['success'] = $action === 'archive_report' ? 'Report archived.' : 'Report restored.';
+        $error = adminArchiveReport($pdo, $reportId, $action === 'archive_report');
+        $_SESSION[$error ? 'error' : 'success'] = $error ?? ($action === 'archive_report' ? 'Report archived.' : 'Report restored.');
     }
 
     header('Location: history.php' . (($_POST['view'] ?? '') === 'archive' ? '?view=archive' : ''));
@@ -110,9 +110,9 @@ function historyFormatDate($date)
 function historyStatusClass($status)
 {
     return match (adminNormalizeReportStatus($status)) {
-        'Resolved' => 'bg-primary-subtle text-primary',
-        'In Custody' => 'bg-warning-subtle text-warning',
-        'Active' => 'bg-danger-subtle text-danger',
+        'Resolved' => 'bg-success-subtle text-success',
+        'In Custody' => 'bg-primary-subtle text-primary',
+        'Active' => 'bg-warning-subtle text-warning-emphasis',
         default => 'bg-secondary-subtle text-secondary'
     };
 }

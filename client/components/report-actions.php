@@ -4,7 +4,7 @@ if (!currentUser() || $report['user_id'] !== currentUser()['id']) return;
 
 $done = $report['type'] === 'Lost' ? 'found' : 'claimed';
 $action = !isResolved($report) ? 'resolve' : (canUndo($report) ? 'reopen' : null);
-if (!$action) return;
+if (!$action || ($action === 'resolve' && $report['custody'] === 'at_famo')) return;
 
 [$title, $message, $confirm, $class, $label, $icon] = [
     'resolve' => ["Mark as $done?", "This report will be marked as $done and will disappear from Browse after " . RESOLVED_VISIBLE_HOURS . ' hours. You can undo this until then.',
