@@ -56,7 +56,16 @@ a { text-decoration: none; }
 .navbar-toggler:focus { box-shadow: 0 0 0 .2rem rgba(255,210,31,.25); }
 .navbar-toggler-icon { filter: invert(1); }
 
-.hero-section { padding: 88px 0 104px; }
+.hero-section { position: relative; overflow: hidden; padding: 64px 0 72px; background: linear-gradient(180deg, #fff6f1, #fff); }
+.hero-section::before, .hero-section::after { content: ''; position: absolute; width: 360px; height: 360px; border-radius: 50%; filter: blur(70px); pointer-events: none; animation: drift 14s ease-in-out infinite alternate; }
+.hero-section::before { top: -130px; left: -110px; background: var(--maroon); opacity: .14; }
+.hero-section::after { right: -90px; bottom: -120px; background: var(--yellow); opacity: .35; animation-delay: -7s; }
+.hero-section .container { position: relative; z-index: 1; }
+.hero-section .col-lg-6 { animation: rise .7s ease both; }
+.hero-section .col-lg-6:last-child { animation-delay: .15s; }
+@keyframes drift { to { transform: translate(40px, 30px) scale(1.1); } }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+@media (prefers-reduced-motion: reduce) { .hero-section::before, .hero-section::after, .hero-section .col-lg-6 { animation: none; } }
 .eyebrow, .section-kicker {
     display: inline-block;
     color: var(--maroon);
@@ -274,6 +283,7 @@ a { text-decoration: none; }
     border-radius: 18px; background: rgba(255,255,255,.97); box-shadow: 0 15px 45px rgba(0,0,0,.25);
 }
 .auth-card-wide { max-width: 580px; }
+.auth-page .alert { position: absolute; top: 16px; left: 50%; z-index: 2; width: min(92%, 420px); transform: translateX(-50%); }
 .auth-card h1 { margin: 0 0 14px; font-size: 1.7rem; font-weight: 800; letter-spacing: -.6px; }
 .auth-note { margin: -6px 0 16px; color: #777; font-size: .78rem; line-height: 1.5; }
 .auth-card .form-label { margin-bottom: 4px; font-size: .76rem; }
@@ -282,3 +292,5 @@ a { text-decoration: none; }
 .auth-submit:hover, .auth-submit:focus { color: var(--yellow); background: var(--maroon-dark); }
 .auth-switch { margin: 16px 0 0; color: #777; font-size: .78rem; text-align: center; }
 .auth-switch a { color: var(--maroon); font-weight: 600; }
+.faq { max-width: 760px; --bs-accordion-active-bg: #fff6f1; --bs-accordion-active-color: var(--maroon); --bs-accordion-btn-focus-box-shadow: 0 0 0 .2rem rgba(128,0,0,.15); }
+.faq .accordion-button { font-weight: 700; }

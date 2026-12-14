@@ -5,6 +5,7 @@ startAppSession();
 
 require_once __DIR__ . '/../../config/app.php';
 require_once __DIR__ . '/../../config/lookups.php';
+require_once __DIR__ . '/../../config/mail.php';
 foreach (['helpers', 'repository', 'validators'] as $file) {
     require_once __DIR__ . "/$file.php";
 }

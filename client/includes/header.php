@@ -13,7 +13,7 @@
 </head>
 <body>
 <?php require __DIR__ . '/navbar.php'; ?>
-<?php if ($flash = pullFlash()): ?>
+<?php if (empty($authPage) && $flash = pullFlash()): ?>
     <div class="container pt-3">
         <div class="alert alert-<?= e($flash[0]) ?> alert-dismissible fade show mb-0" role="alert">
             <?= e($flash[1]) ?>

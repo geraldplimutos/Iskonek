@@ -4,8 +4,12 @@
  * Written so the admin side can reuse the same lists later.
  */
 
-// TEMPORARY LIST: replace with the official PUP-STC programs. Value = number of year levels (diplomas = 3).
-const PROGRAMS = ['BSIT' => 4, 'BSCS' => 4, 'BSBA' => 4, 'BSA' => 4, 'BSED' => 4];
+// Official PUP-STC programs. Value = number of year levels (diplomas = 3).
+const PROGRAMS = [
+    'BSEE' => 4, 'BSECE' => 4, 'BSEntrep' => 4, 'BSIE' => 4, 'BSIT' => 4,
+    'BSPsych' => 4, 'BPA' => 4, 'BSEd' => 4, 'BTLEd' => 4, 'DIT' => 3, 'DOMT' => 3,
+];
+const STUDENT_NUMBER_PATTERN = '/^ST-(\d{4})-\d{5}-[01]$/'; // ST-<year enrolled>-<5-digit order>-<0 regular | 1 irregular/transferee>
 const SECTIONS_PER_YEAR = 2; // sections are year-number, e.g. 1-1, 1-2 ... 4-2
 
 // Category => keywords (English and Filipino) used for the automatic category suggestion.

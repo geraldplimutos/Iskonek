@@ -1,18 +1,29 @@
 <?php
 /* Server-side validation. Each function returns an array of field => error message (empty = valid). */
 
+/** Tidies sign-up input: names in sentence case (silvano => Silvano), student number upper case, email lower case. */
+function normalizeSignup(array $in): array
+{
+    foreach (['first_name', 'last_name'] as $key) {
+        $in[$key] = mb_convert_case(mb_strtolower(trim(preg_replace('/\s+/', ' ', $in[$key] ?? ''))), MB_CASE_TITLE);
+    }
+    $in['student_number'] = strtoupper($in['student_number'] ?? '');
+    $in['email'] = strtolower($in['email'] ?? '');
+    return $in;
+}
+
 function validateSignup(array $in): array
 {
     $e = [];
-    $sn = $in['student_number'] ?? '';
-    if ($sn === '') $e['student_number'] = 'Enter your student number.';
-    elseif (findUser('student_number', $sn)) $e['student_number'] = 'This student number already has an account. Please log in instead.';
+    if (!preg_match(STUDENT_NUMBER_PATTERN, $in['student_number'] ?? '', $m) || $m[1] < 2000 || $m[1] > date('Y')) $e['student_number'] = 'Use the format ST-XXXX-XXXXX-X (year, 5-digit number, then 0 or 1).';
+    elseif (findUser('student_number', $in['student_number'])) $e['student_number'] = 'This student number already has an account. Please log in instead.';
 
     foreach (['first_name' => 'first name', 'last_name' => 'last name'] as $key => $label) {
-        if (!preg_match("/^[\p{L} .'-]+$/u", $in[$key] ?? '')) $e[$key] = "Enter your $label.";
+        if (!preg_match("/^[\p{L} .'-]+$/u", $in[$key] ?? '')) $e[$key] = "Enter your $label (letters only).";
     }
-    if (!filter_var($in['email'] ?? '', FILTER_VALIDATE_EMAIL)) $e['email'] = 'Enter a valid email address.';
-    elseif (findUser('email', $in['email'])) $e['email'] = 'This email is already used by another account.';
+    $email = $in['email'] ?? '';
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $e['email'] = 'Enter a valid email address.';
+    elseif (findUser('email', $email)) $e['email'] = 'This email is already used by another account.';
 
     if (!preg_match('/^09\d{9}$/', $in['contact'] ?? '')) $e['contact'] = 'Enter an 11-digit mobile number starting with 09.';
 
@@ -20,9 +31,14 @@ function validateSignup(array $in): array
     if (!isset(PROGRAMS[$program])) $e['program'] = 'Select your program.';
     if (!in_array($in['section'] ?? '', sectionsFor($program), true)) $e['section'] = 'Select your section.';
 
-    if (strlen($in['password'] ?? '') < 8) $e['password'] = 'Use at least 8 characters.';
-    elseif (($in['confirm_password'] ?? '') !== $in['password']) $e['confirm_password'] = 'Passwords do not match.';
-    return $e;
+    return $e + validatePassword($in);
+}
+
+/** Shared by sign-up and password reset. */
+function validatePassword(array $in): array
+{
+    if (strlen($in['password'] ?? '') < 8) return ['password' => 'Use at least 8 characters.'];
+    return ($in['confirm_password'] ?? '') === $in['password'] ? [] : ['confirm_password' => 'Passwords do not match.'];
 }
 
 function validateReport(array $in, ?array $photo): array

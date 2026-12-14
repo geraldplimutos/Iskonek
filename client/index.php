@@ -2,7 +2,7 @@
 require __DIR__ . '/includes/init.php';
 $pageTitle = 'ISKONEK | PUP Sto. Tomas Lost and Found';
 $activePage = 'home';
-$recentItems = array_slice(getBrowsableReports(), 0, 4);
+$recentItems = array_slice(getBrowsableReports(), 0, 2);
 
 $steps = [
     ['bi-search', 'Browse reports', 'Check the latest lost and found reports submitted by the PUP community.'],

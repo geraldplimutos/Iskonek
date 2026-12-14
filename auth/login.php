@@ -23,7 +23,7 @@ $password = (string)($_POST['password'] ?? '');
 $next = (string)($_POST['next'] ?? '');
 
 if ($identifier === '' || $password === '') {
-    $_SESSION['auth_error'] = 'Enter your student number or institutional email and password.';
+    $_SESSION['auth_error'] = 'Enter your student number or email and password.';
     loginRedirect('../client/login.php' . ($next !== '' ? '?next=' . rawurlencode($next) : ''));
 }
 

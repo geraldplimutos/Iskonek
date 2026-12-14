@@ -36,6 +36,28 @@ function pullFlash(): ?array
     return $flash;
 }
 
+// ---------- Email verification codes (sign-up and password reset) ----------
+/** Emails a 6-digit code valid for 10 minutes. Returns an error message, or null when sent. */
+function sendCode(string $purpose, string $email, array $data = []): ?string
+{
+    if (time() - ($_SESSION['otp'][$purpose]['sent'] ?? 0) < 60) return 'Please wait a minute before requesting another code.';
+    $code = random_int(100000, 999999);
+    if (!send_otp_email($email, $code)) return 'We could not send the email. Please try again later.';
+    $_SESSION['otp'][$purpose] = ['code' => (string) $code, 'email' => $email, 'data' => $data, 'expires' => time() + 600, 'tries' => 0, 'sent' => time()];
+    return null;
+}
+
+/** Returns an error message, or null when $input matches the pending code. */
+function codeError(string $purpose, string $input): ?string
+{
+    $otp = $_SESSION['otp'][$purpose] ?? null;
+    if (!$otp || $otp['expires'] < time()) return 'This code has expired. Please request a new one.';
+    if ($otp['tries'] >= 5) return 'Too many wrong attempts. Please request a new code.';
+    if (hash_equals($otp['code'], $input)) return null;
+    $_SESSION['otp'][$purpose]['tries']++;
+    return 'Incorrect code. ' . (4 - $otp['tries']) . ' attempt(s) left.';
+}
+
 // ---------- Forms ----------
 /** Submitted values, trimmed (passwords are left as typed). */
 function postData(): array

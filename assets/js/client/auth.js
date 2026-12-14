@@ -17,6 +17,8 @@ if (signup) {
     program.addEventListener('change', () => fillSections());
     fillSections(selectedSection);
 
+    signup.elements.student_number.addEventListener('input', (e) => e.target.value = e.target.value.toUpperCase());
+
     const checkMatch = () => signup.elements.confirm_password.setCustomValidity(
         signup.elements.password.value === signup.elements.confirm_password.value ? '' : 'Passwords do not match.');
     signup.elements.password.addEventListener('input', checkMatch);

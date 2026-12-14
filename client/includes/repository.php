@@ -28,8 +28,11 @@ function findUser(string $field, string $value): ?array {
 function createUser(array $in): array {
     $first=trim($in['first_name']); $last=trim($in['last_name']);
     $s=db()->prepare("INSERT INTO users (full_name,institutional_email,password_hash,role,account_status,student_number,first_name,last_name,contact,program,section) VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING user_id");
-    $s->execute([$first.' '.$last,$in['email'],password_hash($in['password'],PASSWORD_DEFAULT),'Student','Active',strtoupper($in['student_number']),$first,$last,$in['contact'],$in['program'],$in['section']]);
+    $s->execute([$first.' '.$last,$in['email'],$in['password_hash'],'Student','Active',strtoupper($in['student_number']),$first,$last,$in['contact'],$in['program'],$in['section']]);
     return findUser('id',(string)$s->fetchColumn());
+}
+function setPassword(int $userId, string $password): void {
+    db()->prepare('UPDATE users SET password_hash=? WHERE user_id=?')->execute([password_hash($password, PASSWORD_DEFAULT), $userId]);
 }
 function reportSelect(): string
 {
