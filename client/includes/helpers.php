@@ -4,7 +4,12 @@
 // ---------- Session and navigation ----------
 function currentUser(): ?array
 {
-    return isset($_SESSION['user_id']) ? findUser('id', (string) $_SESSION['user_id']) : null;
+    // Looked up once per request: cards, navbar and footer all ask for the user.
+    static $cache = [];
+    if (!isset($_SESSION['user_id'])) return null;
+    $id = (string) $_SESSION['user_id'];
+    if (!array_key_exists($id, $cache)) $cache[$id] = findUser('id', $id);
+    return $cache[$id];
 }
 
 function redirect(string $to): void
@@ -56,6 +61,22 @@ function codeError(string $purpose, string $input): ?string
     if (hash_equals($otp['code'], $input)) return null;
     $_SESSION['otp'][$purpose]['tries']++;
     return 'Incorrect code. ' . (4 - $otp['tries']) . ' attempt(s) left.';
+}
+
+// ---------- Pagination ----------
+/** The requested page number from ?page= (always 1 or more). */
+function pageParam(): int
+{
+    return max(1, (int) ($_GET['page'] ?? 1));
+}
+
+/** Link to $page of the current script, keeping every other query-string filter. */
+function pageUrl(int $page): string
+{
+    $query = $_GET;
+    unset($query['page']);
+    if ($page > 1) $query['page'] = $page;
+    return basename($_SERVER['PHP_SELF']) . ($query ? '?' . http_build_query($query) : '');
 }
 
 // ---------- Forms ----------

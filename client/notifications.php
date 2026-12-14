@@ -14,7 +14,9 @@ if (isset($_GET['read'])) {
     redirect($reportId ? "report-view.php?id=$reportId" : 'notifications.php');
 }
 
-$notifications = getNotifications($user['id']);
+$pager = paginate(countNotifications($user['id']), pageParam());
+$notifications = getNotifications($user['id'], $pager['perPage'], $pager['offset']);
+$pagerNoun = 'notifications';
 $pageTitle = 'Notifications | ISKONEK';
 require __DIR__ . '/includes/header.php';
 ?>
@@ -45,6 +47,7 @@ require __DIR__ . '/includes/header.php';
                         </a>
                     <?php endforeach; ?>
                 </div>
+                <?php require __DIR__ . '/components/pagination.php'; ?>
             <?php endif; ?>
         </div>
     </section>

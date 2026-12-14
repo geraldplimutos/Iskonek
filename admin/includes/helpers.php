@@ -40,7 +40,7 @@ if (!function_exists('adminNormalizeReportStatus')) {
         return match ($status) {
             'Open', 'Active' => 'Active',
             'In Custody' => 'In Custody',
-            'Completed', 'Resolved' => 'Resolved',
+            'Completed', 'Resolved', 'Claimed' => 'Resolved',
             'Archived' => 'Archived',
             default => (string)($status ?? '—')
         };

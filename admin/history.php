@@ -159,7 +159,7 @@ $filteredRecords = array_filter($records, function ($record) use (
 
 $totalHistory = (int) $pdo->query('SELECT COUNT(*) FROM status_history')->fetchColumn();
 $totalArchived = (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE status = 'Archived'")->fetchColumn();
-$totalResolved = (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE status IN ('Resolved', 'Completed')")->fetchColumn();
+$totalResolved = (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE status IN ('Resolved', 'Completed', 'Claimed')")->fetchColumn();
 $totalClaimed = (int) $pdo->query('SELECT COUNT(*) FROM item_custody WHERE is_currently_held = FALSE')->fetchColumn();
 
 
