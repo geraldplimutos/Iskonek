@@ -167,33 +167,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 . "This email is your ISKONEK item release receipt.\n"
                 . "PUP Sto. Tomas Campus FaMO";
 
-            $update = $pdo->prepare(
-                'UPDATE item_custody
-                 SET is_currently_held = FALSE, released_by = ?, released_at = CAST(? AS DATE),
-                     claimant_name = ?, claimant_student_id = ?, claimant_email = ?,
-                     release_remarks = ?, receipt_sent_at = CURRENT_TIMESTAMP
-                 WHERE custody_id = ? AND is_currently_held = TRUE'
-            );
+            // Requirement 4: sp_release_custody closes the custody record, resolves the report
+            // and notifies the owner. It raises an exception if the record is no longer held.
+            $update = $pdo->prepare('CALL public.sp_release_custody(?, ?, CAST(? AS DATE), ?, ?, ?, ?)');
             $update->execute([
+                $custodyId,
                 $_SESSION['user_id'],
                 $dateClaimed,
                 $claimantName,
                 $claimantStudentId,
                 $claimantEmail,
-                $releaseRemarks !== '' ? $releaseRemarks : null,
-                $custodyId
+                $releaseRemarks !== '' ? $releaseRemarks : null
             ]);
-            if ($update->rowCount() !== 1) {
-                throw new RuntimeException('Custody record changed while the release was being processed.');
-            }
 
-            if ($custody['status'] !== 'Resolved') {
-                $pdo->prepare("UPDATE reports SET status = 'Resolved', updated_at = CURRENT_TIMESTAMP WHERE report_id = ?")
-                    ->execute([$reportId]);
-                adminStatusHistory($pdo, $reportId, $custody['status'], 'Resolved', 'Item released to claimant');
-            }
-
-            adminNotify($pdo, $reportId, 'Your Found report "' . $custody['item_name'] . '" has been claimed and released.');
             adminLog($pdo, 'Released item to ' . $claimantName, 'custody', $custodyId);
 
             if (!send_text_email($claimantEmail, 'ISKONEK Item Release Receipt - ' . $custodyReference, $body)) {
@@ -235,14 +221,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
 
-            $stmt = $pdo->prepare('INSERT INTO item_custody (report_id, received_by) VALUES (?, ?) RETURNING custody_id');
-            $stmt->execute([$reportId, $_SESSION['user_id']]);
+            // Requirement 4: sp_add_custody inserts the custody row, returns custody_id (INOUT)
+            // and moves the report to In Custody.
+            $stmt = $pdo->prepare('CALL public.sp_add_custody(?, ?, CAST(? AS INTEGER))');
+            $stmt->execute([$reportId, $_SESSION['user_id'], null]);
             $custodyId = (int) $stmt->fetchColumn();
-
-            if ($report['status'] !== 'In Custody') {
-                $pdo->prepare("UPDATE reports SET status = 'In Custody' WHERE report_id = ?")->execute([$reportId]);
-                adminStatusHistory($pdo, $reportId, $report['status'], 'In Custody', 'Item placed in custody');
-            }
 
             adminLog($pdo, 'Added custody record for ' . $report['item_name'] . ' (' . $report['category_name'] . ')', 'custody', $custodyId);
             $_SESSION['success'] = 'Custody record added for "' . $report['item_name'] . '".';
@@ -274,8 +257,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->prepare('UPDATE item_custody SET is_currently_held = TRUE, released_by = NULL, released_at = NULL WHERE custody_id = ?')
                     ->execute([$custodyId]);
                 if ($custody['status'] !== 'In Custody') {
-                    $pdo->prepare("UPDATE reports SET status = 'In Custody' WHERE report_id = ?")->execute([$custody['report_id']]);
-                    adminStatusHistory($pdo, (int) $custody['report_id'], $custody['status'], 'In Custody', 'Custody record reopened');
+                    $pdo->prepare('CALL public.sp_set_report_status(?, ?)')->execute([$custody['report_id'], 'In Custody']);
                 }
                 adminLog($pdo, 'Reopened custody record', 'custody', $custodyId);
                 $_SESSION['success'] = 'Custody record reopened.';

@@ -110,32 +110,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $pdo->beginTransaction();
             try {
-                $stmt = $pdo->prepare('UPDATE reports SET item_name = ?, report_type = ?, description = ?, location = ?, date_occurred = ?, photo_path = ?, status = ?, brand = ?, item_color = ?, category_id = ? WHERE report_id = ?');
+                // Requirement 4: sp_update_report updates the report, notifies on status change,
+                // and opens a custody record when a Found report moves to In Custody.
+                $stmt = $pdo->prepare('CALL public.sp_update_report(?, ?, ?, ?, ?, ?, CAST(? AS DATE), ?, ?, ?, ?, ?)');
                 $stmt->execute([
-                    $itemName,
+                    $reportId,
+                    $_SESSION['user_id'],
+                    $categoryId,
                     $reportType,
+                    $itemName,
                     $description,
-                    $location,
                     $dateOccurred,
+                    $location,
                     trim($_POST['photo_path'] ?? '') ?: null,
                     $status,
                     $brand ?: null,
                     $color ?: null,
-                    $categoryId,
-                    $reportId,
                 ]);
-
-                if ($status !== $oldStatus) {
-                    adminStatusHistory($pdo, $reportId, $oldStatus, $status);
-                    adminNotify($pdo, $reportId, 'Your report status was updated to ' . adminStatusLabel($status) . '.');
-                }
-
-                if ($status === 'In Custody' && $reportType === 'Found' && !$heldCustodyId) {
-                    $addCustody = $pdo->prepare('INSERT INTO item_custody (report_id, received_by) VALUES (?, ?) RETURNING custody_id');
-                    $addCustody->execute([$reportId, $_SESSION['user_id']]);
-                    $newCustodyId = (int) $addCustody->fetchColumn();
-                    adminLog($pdo, 'Automatically added custody record for report', 'custody', $newCustodyId);
-                }
 
                 adminLog($pdo, 'Updated report', 'report', $reportId);
                 $pdo->commit();

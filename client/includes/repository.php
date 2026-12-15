@@ -173,54 +173,26 @@ function createReport(array $in, ?string $photo, int $userId, bool $adminCreated
     try {
         $actorContext = $db->prepare("SELECT set_config('app.user_id', ?, true)");
         $actorContext->execute([(string)$userId]);
-        $cat=reportCategoryName($in['category']);
-        $category=$db->prepare('SELECT category_id FROM categories WHERE LOWER(category_name)=LOWER(?) LIMIT 1');
-        $category->execute([$cat]);
-        $categoryId=$category->fetchColumn();
-        if (!$categoryId) {
-            $category=$db->prepare('INSERT INTO categories(category_name,description) VALUES (?,?) RETURNING category_id');
-            $category->execute([$cat,'Client-submitted category']);
-            $categoryId=$category->fetchColumn();
-        }
-
-        $status = $adminCreated && $in['type'] === 'Found' ? 'In Custody' : 'Active';
-        $insert = $db->prepare("
-            INSERT INTO reports (
-                user_id, category_id, report_type, item_name, description,
-                date_occurred, location, photo_path, status, brand, item_color,
-                show_email, show_contact
-            )
-            VALUES (
-                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                (CAST(? AS INTEGER) = 1),
-                (CAST(? AS INTEGER) = 1)
-            )
-            RETURNING report_id
-        ");
-        $insert->execute([
+        // Requirement 4: sp_create_report finds/creates the category, inserts the report and
+        // either opens custody (admin Found) or sends the notifications. report_id comes back as INOUT.
+        $create = $db->prepare('CALL public.sp_create_report(?, ?, ?, ?, ?, CAST(? AS DATE), ?, ?, ?, ?, CAST(? AS BOOLEAN), CAST(? AS BOOLEAN), CAST(? AS BOOLEAN), CAST(? AS INTEGER))');
+        $create->execute([
             $userId,
-            $categoryId,
+            reportCategoryName($in['category']),
             $in['type'],
             $in['name'],
             trim(($in['brand'] ?? '') . ' ' . ($in['color'] ?? '') . ' ' . $in['description']),
             $in['date'],
             $in['location'],
             $photo,
-            $status,
             $in['brand'] ?? null,
             $in['color'] ?? null,
             $adminCreated ? 0 : (int) !empty($in['show_email']),
-            $adminCreated ? 0 : (int) !empty($in['show_contact'])
+            $adminCreated ? 0 : (int) !empty($in['show_contact']),
+            (int) $adminCreated,
+            null
         ]);
-        $id = (int)$insert->fetchColumn();
-
-        if ($adminCreated && $in['type'] === 'Found') {
-            $custody = $db->prepare('INSERT INTO item_custody (report_id, received_by) VALUES (?, ?)');
-            $custody->execute([$id, $userId]);
-        } elseif (!$adminCreated) {
-            addNotification($userId,"Your {$in['type']} report \"{$in['name']}\" was posted.",$id);
-            notifyAdmins("New {$in['type']} report: {$in['name']}.", $id);
-        }
+        $id = (int)$create->fetchColumn();
 
         $db->commit();
         return $id;
@@ -246,10 +218,9 @@ function setReportStatus(int $id,string $status,int $changedBy): void {
             return;
         }
 
-        $update = $db->prepare('UPDATE reports SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE report_id = ?');
-        $update->execute([$dbStatus, $id]);
-
-        addNotification((int)$report['user_id'], "Your {$report['report_type']} report \"{$report['item_name']}\" was updated to $status.", $id);
+        // Requirement 4: sp_set_report_status updates the status and notifies the report owner.
+        $update = $db->prepare('CALL public.sp_set_report_status(?, ?, ?)');
+        $update->execute([$id, $dbStatus, "Your {$report['report_type']} report \"{$report['item_name']}\" was updated to $status."]);
         $db->commit();
     } catch (Throwable $error) {
         if ($db->inTransaction()) $db->rollBack();

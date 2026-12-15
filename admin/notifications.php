@@ -19,17 +19,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $reportId = adminParseId($_POST['report_id'] ?? '');
 
         if ($message !== '' && $userId > 0) {
-            if ($notificationId > 0) {
-                $pdo->prepare('UPDATE notifications SET user_id = ?, report_id = ?, message = ? WHERE notification_id = ?')
-                    ->execute([$userId, $reportId ?: null, $message, $notificationId]);
-                adminLog($pdo, 'Updated notification', 'notification', $notificationId);
-            } else {
-                $insertNotification = $pdo->prepare('INSERT INTO notifications (user_id, report_id, message) VALUES (?, ?, ?) RETURNING notification_id');
-                $insertNotification->execute([$userId, $reportId ?: null, $message]);
-                $newNotificationId = (int)$insertNotification->fetchColumn();
-                adminLog($pdo, 'Created notification', 'notification', $newNotificationId);
+            try {
+                if ($notificationId > 0) {
+                    // Requirement 4: Update via stored procedure.
+                    $pdo->prepare('CALL public.sp_update_notification(?, ?, ?, ?)')
+                        ->execute([$notificationId, $userId, $reportId ?: null, $message]);
+                    adminLog($pdo, 'Updated notification', 'notification', $notificationId);
+                } else {
+                    // Requirement 4: Create via stored procedure; notification_id returns as INOUT.
+                    $insertNotification = $pdo->prepare('CALL public.sp_create_notification(?, ?, ?, CAST(? AS INTEGER))');
+                    $insertNotification->execute([$userId, $reportId ?: null, $message, null]);
+                    $newNotificationId = (int)$insertNotification->fetchColumn();
+                    adminLog($pdo, 'Created notification', 'notification', $newNotificationId);
+                }
+                $_SESSION['success'] = 'Notification saved.';
+            } catch (PDOException $error) {
+                error_log('Notification save failed: ' . $error->getMessage());
+                $_SESSION['error'] = 'The notification could not be saved. Check the recipient and report ID.';
             }
-            $_SESSION['success'] = 'Notification saved.';
         } else {
             $_SESSION['error'] = 'Please choose a recipient and enter a message.';
         }
@@ -42,9 +49,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'delete_notification' && $notificationId > 0) {
-        adminLog($pdo, 'Deleted notification', 'notification', $notificationId);
-        $pdo->prepare('DELETE FROM notifications WHERE notification_id = ?')->execute([$notificationId]);
-        $_SESSION['success'] = 'Notification deleted.';
+        // Requirement 4: Delete via stored procedure (one notification by primary key).
+        try {
+            $pdo->prepare('CALL public.sp_delete_notification(?)')->execute([$notificationId]);
+            adminLog($pdo, 'Deleted notification', 'notification', $notificationId);
+            $_SESSION['success'] = 'Notification deleted.';
+        } catch (PDOException $error) {
+            error_log('Notification delete failed: ' . $error->getMessage());
+            $_SESSION['error'] = 'The notification could not be deleted.';
+        }
     }
 
     header('Location: notifications.php');

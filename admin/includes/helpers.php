@@ -123,9 +123,9 @@ if (!function_exists('adminArchiveReport')) {
 
         if ($newStatus === $oldStatus) return null;
 
-        $pdo->prepare('UPDATE reports SET status = ? WHERE report_id = ?')->execute([$newStatus, $reportId]);
-        adminStatusHistory($pdo, $reportId, $oldStatus, $newStatus);
-        adminNotify($pdo, $reportId, 'Your report status was updated to ' . $newStatus . '.');
+        // Requirement 4: one procedure updates the status and notifies the owner (history/audit are triggers).
+        $pdo->prepare('CALL public.sp_set_report_status(?, ?, ?)')
+            ->execute([$reportId, $newStatus, 'Your report status was updated to ' . $newStatus . '.']);
         adminLog($pdo, $activity, 'report', $reportId);
         return null;
     }
