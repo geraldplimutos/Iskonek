@@ -6,6 +6,8 @@ startAppSession();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireValidCsrfToken();
 }
+// Requirement 5: this endpoint runs before sign-in, so it always uses the pre-login database account.
+define('ISKONEK_DB_GUEST_ONLY', true);
 require_once __DIR__ . '/../config/db.php';
 
 function loginRedirect(string $path): never

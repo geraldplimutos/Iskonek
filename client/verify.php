@@ -1,4 +1,5 @@
 <?php
+define('ISKONEK_DB_GUEST_ONLY', true); // Requirement 5: account creation uses the pre-login database account.
 require_once __DIR__ . '/includes/init.php';
 if (!$pending = $_SESSION['otp']['signup'] ?? null) redirect('signup.php');
 

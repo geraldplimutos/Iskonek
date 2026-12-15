@@ -16,7 +16,7 @@ function findUser(string $field, string $value): ?array {
         $where = 'LOWER('.$allowed[$field].'::text) = LOWER(?)';
     }
 
-    $sql = 'SELECT user_id AS id, student_number, first_name, last_name, full_name, institutional_email AS email, contact, program, section, role, password_hash, account_status FROM users WHERE '.$where.' LIMIT 1';
+    $sql = 'SELECT user_id AS id, student_number, first_name, last_name, full_name, institutional_email AS email, contact, program, section, role, account_status FROM users WHERE '.$where.' LIMIT 1';
     $s=db()->prepare($sql);
     $s->execute([$value]);
     $u=$s->fetch();
