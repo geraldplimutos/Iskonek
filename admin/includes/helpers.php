@@ -19,14 +19,20 @@ if (!function_exists('adminCode')) {
 }
 if (!function_exists('adminLog')) {
     function adminLog(PDO $pdo, string $activity, string $targetType, int $targetId): void {
+        // Reports, custody records, and users are logged by PostgreSQL triggers.
+        // Keep PHP logging only for target types that do not have a DB trigger.
+        if (in_array($targetType, ['report', 'custody', 'user'], true)) {
+            return;
+        }
         $stmt = $pdo->prepare('INSERT INTO admin_activity_logs (admin_id, activity, target_type, target_id) VALUES (?, ?, ?, ?)');
         $stmt->execute([$_SESSION['user_id'], $activity, $targetType, $targetId]);
     }
 }
 if (!function_exists('adminStatusHistory')) {
     function adminStatusHistory(PDO $pdo, int $reportId, ?string $oldStatus, string $newStatus, ?string $remarks = null): void {
-        $stmt = $pdo->prepare('INSERT INTO status_history (report_id, changed_by, old_status, new_status, remarks) VALUES (?, ?, ?, ?, ?)');
-        $stmt->execute([$reportId, $_SESSION['user_id'], $oldStatus, $newStatus, $remarks]);
+        // status_history is written automatically by trg_reports_status_history_update.
+        // Retained as a no-op for backward compatibility with existing call sites.
+        return;
     }
 }
 if (!function_exists('adminNotify')) {

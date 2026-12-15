@@ -33,3 +33,7 @@ if (!$account || $account['role'] !== 'Admin' || $account['account_status'] !== 
 // Refresh trusted session identity from the database.
 $_SESSION['role'] = 'Admin';
 $_SESSION['full_name'] = (string)$account['full_name'];
+
+// Make the authenticated administrator available to PostgreSQL audit triggers.
+$actorContext = $pdo->prepare("SELECT set_config('app.user_id', ?, false)");
+$actorContext->execute([(string)$userId]);

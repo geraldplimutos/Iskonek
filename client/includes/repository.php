@@ -175,6 +175,8 @@ function createReport(array $in, ?string $photo, int $userId, bool $adminCreated
     $db = db();
     $db->beginTransaction();
     try {
+        $actorContext = $db->prepare("SELECT set_config('app.user_id', ?, true)");
+        $actorContext->execute([(string)$userId]);
         $cat=reportCategoryName($in['category']);
         $category=$db->prepare('SELECT category_id FROM categories WHERE LOWER(category_name)=LOWER(?) LIMIT 1');
         $category->execute([$cat]);
@@ -219,8 +221,6 @@ function createReport(array $in, ?string $photo, int $userId, bool $adminCreated
         if ($adminCreated && $in['type'] === 'Found') {
             $custody = $db->prepare('INSERT INTO item_custody (report_id, received_by) VALUES (?, ?)');
             $custody->execute([$id, $userId]);
-            $history = $db->prepare('INSERT INTO status_history (report_id, changed_by, old_status, new_status, remarks) VALUES (?, ?, ?, ?, ?)');
-            $history->execute([$id, $userId, 'Active', 'In Custody', 'Item posted by FaMO and received into custody']);
         } elseif (!$adminCreated) {
             addNotification($userId,"Your {$in['type']} report \"{$in['name']}\" was posted.",$id);
             notifyAdmins("New {$in['type']} report: {$in['name']}.", $id);
@@ -240,6 +240,8 @@ function setReportStatus(int $id,string $status,int $changedBy): void {
     $dbStatus = $status === 'Completed' ? 'Resolved' : 'Active';
     $db->beginTransaction();
     try {
+        $actorContext = $db->prepare("SELECT set_config('app.user_id', ?, true)");
+        $actorContext->execute([(string)$changedBy]);
         $lookup = $db->prepare('SELECT status, user_id, item_name, report_type FROM reports WHERE report_id = ? FOR UPDATE');
         $lookup->execute([$id]);
         $report = $lookup->fetch();
@@ -250,12 +252,6 @@ function setReportStatus(int $id,string $status,int $changedBy): void {
 
         $update = $db->prepare('UPDATE reports SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE report_id = ?');
         $update->execute([$dbStatus, $id]);
-
-        $remarks = $status === 'Completed'
-            ? 'Report owner marked this report as completed.'
-            : 'Report owner reopened this report.';
-        $history = $db->prepare('INSERT INTO status_history (report_id, changed_by, old_status, new_status, remarks) VALUES (?, ?, ?, ?, ?)');
-        $history->execute([$id, $changedBy, $report['status'], $dbStatus, $remarks]);
 
         addNotification((int)$report['user_id'], "Your {$report['report_type']} report \"{$report['item_name']}\" was updated to $status.", $id);
         $db->commit();
