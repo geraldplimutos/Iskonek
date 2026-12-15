@@ -253,14 +253,7 @@ $fromSql = 'FROM reports r JOIN categories c ON c.category_id = r.category_id JO
 // STATISTICS (one aggregate query, never a PHP loop over rows)
 // ==========================================
 
-$counts = $pdo->query(
-    "SELECT COUNT(*) AS total,
-            COUNT(*) FILTER (WHERE status IN ('Active', 'Open')) AS active,
-            COUNT(*) FILTER (WHERE status = 'In Custody') AS in_custody,
-            COUNT(*) FILTER (WHERE status IN ('Resolved', 'Completed', 'Claimed')) AS resolved,
-            COUNT(*) FILTER (WHERE status = 'Archived') AS archived
-     FROM reports"
-)->fetch();
+$counts = $pdo->query('SELECT * FROM fn_report_statistics()')->fetch();
 
 $totalReports = (int) $counts['total'];
 $activeReports = (int) $counts['active'];

@@ -62,7 +62,7 @@ if (!function_exists('adminUnreadNotificationCount')) {
     function adminUnreadNotificationCount(PDO $pdo): int {
         static $count = null;
         if ($count === null) {
-            $stmt = $pdo->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = FALSE');
+            $stmt = $pdo->prepare('SELECT fn_unread_count(?)');
             $stmt->execute([$_SESSION['user_id']]);
             $count = (int)$stmt->fetchColumn();
         }

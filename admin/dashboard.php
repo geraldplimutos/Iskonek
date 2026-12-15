@@ -11,14 +11,7 @@ require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/includes/helpers.php';
 
-$counts = $pdo->query(
-    "SELECT
-        COUNT(*) AS total,
-        COUNT(*) FILTER (WHERE status IN ('Active', 'Open')) AS active,
-        COUNT(*) FILTER (WHERE status = 'In Custody') AS in_custody,
-        COUNT(*) FILTER (WHERE status IN ('Resolved', 'Completed', 'Claimed')) AS resolved
-     FROM reports"
-)->fetch();
+$counts = $pdo->query('SELECT * FROM fn_report_statistics()')->fetch();
 
 $statistics = [
     [
@@ -51,13 +44,7 @@ $statistics = [
     ]
 ];
 
-$typeCounts = ['Lost' => 0, 'Found' => 0];
-
-foreach ($pdo->query("SELECT report_type, COUNT(*) AS total FROM reports GROUP BY report_type") as $row) {
-    if (isset($typeCounts[$row['report_type']])) {
-        $typeCounts[$row['report_type']] = (int) $row['total'];
-    }
-}
+$typeCounts = ['Lost' => (int) $counts['lost'], 'Found' => (int) $counts['found']];
 
 $typeTotal = max(1, $typeCounts['Lost'] + $typeCounts['Found']);
 $lostPercent = round($typeCounts['Lost'] / $typeTotal * 100, 2);

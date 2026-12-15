@@ -346,7 +346,7 @@ foreach ($custodyRows as $row) {
         'claimant_email'=>$row['claimant_email']??'', 'release_remarks'=>$row['release_remarks']??''
     ];
 }
-$summary = $pdo->query("SELECT COUNT(*) total, COUNT(*) FILTER (WHERE is_currently_held=TRUE) available, COUNT(*) FILTER (WHERE is_currently_held=FALSE) claimed FROM item_custody")->fetch();
+$summary = $pdo->query('SELECT * FROM fn_custody_statistics()')->fetch();
 $totalAllItems=(int)$summary['total']; $availableItems=(int)$summary['available']; $claimedItems=(int)$summary['claimed'];
 $categoryOptions=$pdo->query("SELECT DISTINCT c.category_name FROM item_custody ic JOIN reports r ON r.report_id=ic.report_id JOIN categories c ON c.category_id=r.category_id ORDER BY c.category_name")->fetchAll(PDO::FETCH_COLUMN);
 
