@@ -113,23 +113,19 @@ function clipText(string $text, int $max): string
 function likeTerm(string $term): string { return '%' . addcslashes($term, '%_\\') . '%'; }
 
 /**
- * WHERE clause for the Browse list: not archived, and either open or resolved within RESOLVED_VISIBLE_HOURS.
- * $f may hold type (Lost|Found), category (student-facing name) and q (search words, all must match).
- * Returns [sql, params]; expects the aliases r (reports) and c (categories).
+ * Arguments for fn_browse_reports(). $f may hold type (Lost|Found),
+ * category (student-facing name) and q (search words, all must match).
  */
-function browseFilter(array $f): array
+function browseArgs(array $f): array
 {
-    $done = "'Completed', 'Resolved', 'Claimed'";
-    $where = ["r.status <> 'Archived'", "(r.status NOT IN ($done) OR r.updated_at >= LOCALTIMESTAMP - (CAST(? AS INTEGER) * INTERVAL '1 hour'))"];
-    $params = [RESOLVED_VISIBLE_HOURS];
-    if (in_array($f['type'] ?? '', ['Lost', 'Found'], true)) { $where[] = 'r.report_type = ?'; $params[] = $f['type']; }
-    if (!empty($f['category'])) { $where[] = 'c.category_name = ?'; $params[] = reportCategoryName($f['category']); }
-    $terms = preg_split('/\s+/', trim((string) ($f['q'] ?? '')), -1, PREG_SPLIT_NO_EMPTY);
-    foreach (array_slice($terms, 0, 5) as $term) {
-        $where[] = '(r.item_name ILIKE ? OR r.brand ILIKE ? OR r.item_color ILIKE ? OR r.description ILIKE ? OR r.location ILIKE ? OR c.category_name ILIKE ?)';
-        array_push($params, ...array_fill(0, 6, likeTerm($term)));
-    }
-    return [implode(' AND ', $where), $params];
+    $terms = array_slice(preg_split('/\s+/', trim((string) ($f['q'] ?? '')), -1, PREG_SPLIT_NO_EMPTY), 0, 5);
+    $patterns = array_map(fn($t) => '"' . addcslashes(likeTerm($t), '"\\') . '"', $terms);
+    return [
+        RESOLVED_VISIBLE_HOURS,
+        in_array($f['type'] ?? '', ['Lost', 'Found'], true) ? $f['type'] : null,
+        empty($f['category']) ? null : reportCategoryName($f['category']),
+        '{' . implode(',', $patterns) . '}',
+    ];
 }
 
 /**
@@ -139,9 +135,9 @@ function browseFilter(array $f): array
  */
 function reportsPage(array $f, int $page = 1, int $perPage = REPORTS_PER_PAGE, bool $countTotal = true): array
 {
-    [$where, $params] = browseFilter($f);
+    $params = browseArgs($f);
     $order = REPORT_SORTS[$f['sort'] ?? 'newest'] ?? REPORT_SORTS['newest'];
-    $inner = 'FROM reports r JOIN categories c ON c.category_id = r.category_id WHERE ' . $where;
+    $inner = 'FROM fn_browse_reports(?, ?, ?, ?) r';
 
     if ($countTotal) {
         $count = db()->prepare('SELECT COUNT(*) ' . $inner);
