@@ -55,4 +55,20 @@ LANGUAGE sql STABLE AS $$
       AND concat_ws(E'\n', r.item_name, r.brand, r.item_color, r.description, r.location, c.category_name) ILIKE ALL (p_terms);
 $$;
 
+-- Summary report per category for reports dated p_from to p_to (inclusive).
+CREATE OR REPLACE FUNCTION public.fn_report_summary(p_from date, p_to date)
+RETURNS TABLE (category text, lost bigint, found bigint, resolved bigint, resolution_rate numeric)
+LANGUAGE sql STABLE AS $$
+    SELECT c.category_name::text,
+           COUNT(*) FILTER (WHERE r.report_type = 'Lost'),
+           COUNT(*) FILTER (WHERE r.report_type = 'Found'),
+           COUNT(*) FILTER (WHERE r.status IN ('Resolved', 'Completed', 'Claimed')),
+           ROUND(100.0 * COUNT(*) FILTER (WHERE r.status IN ('Resolved', 'Completed', 'Claimed')) / COUNT(*), 1)
+    FROM public.reports r
+    JOIN public.categories c ON c.category_id = r.category_id
+    WHERE r.date_occurred BETWEEN p_from AND p_to
+    GROUP BY c.category_name
+    ORDER BY c.category_name;
+$$;
+
 COMMIT;

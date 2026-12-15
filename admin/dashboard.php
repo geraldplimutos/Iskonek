@@ -95,6 +95,20 @@ foreach ($recentActivityRows as $row) {
 |--------------------------------------------------------------------------
 */
 
+// Summary report (defaults to the last 30 days)
+$dateParam = function (string $key, string $default): string {
+    $value = $_GET[$key] ?? '';
+    $date = is_string($value) ? DateTime::createFromFormat('!Y-m-d', $value) : false;
+    return $date && $date->format('Y-m-d') === $value ? $value : $default;
+};
+$from = $dateParam('from', date('Y-m-d', strtotime('-29 days')));
+$to = $dateParam('to', date('Y-m-d'));
+if ($from > $to) [$from, $to] = [$to, $from];
+
+$summaryStmt = $pdo->prepare('SELECT * FROM fn_report_summary(?, ?)');
+$summaryStmt->execute([$from, $to]);
+$summaryRows = $summaryStmt->fetchAll();
+
 require __DIR__ . '/includes/head.php';
 ?>
 
@@ -302,6 +316,46 @@ require __DIR__ . '/includes/head.php';
                 <div class="overview-legend">
                     <span><i class="legend-lost"></i> Lost Reports</span>
                     <span><i class="legend-found"></i> Found Reports</span>
+                </div>
+
+            </section>
+
+            <!-- Summary Report -->
+            <section class="dashboard-panel" id="summary">
+
+                <div class="panel-header">
+                    <div>
+                        <h3>Summary Report</h3>
+                        <p>Reports per category by date lost or found</p>
+                    </div>
+
+                    <form method="get" action="dashboard.php#summary" class="d-flex gap-2 flex-wrap">
+                        <input type="date" name="from" value="<?= $from ?>" class="form-control form-control-sm w-auto" aria-label="From date">
+                        <input type="date" name="to" value="<?= $to ?>" class="form-control form-control-sm w-auto" aria-label="To date">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">Generate</button>
+                    </form>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table admin-table align-middle">
+                        <thead>
+                            <tr><th>Category</th><th>Lost</th><th>Found</th><th>Resolved</th><th>Resolution Rate</th></tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($summaryRows as $row): ?>
+                                <tr>
+                                    <td><?= htmlspecialchars($row['category']) ?></td>
+                                    <td><?= number_format($row['lost']) ?></td>
+                                    <td><?= number_format($row['found']) ?></td>
+                                    <td><?= number_format($row['resolved']) ?></td>
+                                    <td><?= $row['resolution_rate'] ?>%</td>
+                                </tr>
+                            <?php endforeach; ?>
+                            <?php if (!$summaryRows): ?>
+                                <tr><td colspan="5" class="text-center">No reports in this date range.</td></tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
                 </div>
 
             </section>
