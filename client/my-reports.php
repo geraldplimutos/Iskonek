@@ -1,7 +1,8 @@
 <?php
 require __DIR__ . '/includes/init.php';
 requireLogin();
-$reports = getUserReports(currentUser()['id']);
+$pager = paginate(countUserReports(currentUser()['id']), pageParam());
+$reports = getUserReports(currentUser()['id'], $pager['perPage'], $pager['offset']);
 $return = 'mine';
 
 $pageTitle = 'My Reports | ISKONEK';
@@ -49,6 +50,7 @@ require __DIR__ . '/includes/header.php';
                         </tbody>
                     </table>
                 </div>
+                <?php require __DIR__ . '/components/pagination.php'; ?>
             <?php endif; ?>
         </div>
     </section>

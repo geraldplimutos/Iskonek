@@ -166,41 +166,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // ==========================================
-// REPORT DATA
-// ==========================================
-
-$reportRows = $pdo->query(
-    "SELECT r.report_id, r.item_name, r.report_type, r.description, r.date_occurred, r.location,
-            r.photo_path, r.status, r.brand, r.item_color, c.category_name, u.full_name AS reporter, u.institutional_email
-     FROM reports r
-     JOIN categories c ON c.category_id = r.category_id
-     JOIN users u ON u.user_id = r.user_id
-     ORDER BY r.report_id DESC"
-)->fetchAll();
-
-$reports = [];
-
-foreach ($reportRows as $row) {
-    $reports[] = [
-        'pk' => $row['report_id'],
-        'id' => adminCode('RPT', $row['report_id']),
-        'item' => $row['item_name'],
-        'type' => $row['report_type'],
-        'category' => $row['category_name'],
-        'location' => $row['location'],
-        'date' => $row['date_occurred'],
-        'reporter' => $row['reporter'] ?? '',
-        'status' => $row['status'],
-        'description' => $row['description'],
-        'contact' => $row['institutional_email'],
-        'photo' => $row['photo_path'] ?? '',
-        'brand' => $row['brand'] ?? '',
-        'color' => $row['item_color'] ?? '',
-        'image' => $row['photo_path'] ? (preg_match('#^https?://#i', $row['photo_path']) ? $row['photo_path'] : '../' . ltrim($row['photo_path'], '/')) : ''
-    ];
-}
-
-// ==========================================
 // HELPER FUNCTIONS
 // ==========================================
 
@@ -221,37 +186,12 @@ function getStatusClass($status)
 }
 
 // ==========================================
-// STATISTICS
+// SEARCH AND FILTERS (validated here, applied by PostgreSQL)
 // ==========================================
 
-$totalReports = count($reports);
-
-$statusCounts = [
-    'Active' => 0,
-    'In Custody' => 0,
-    'Resolved' => 0,
-    'Archived' => 0
-];
-
-foreach ($reports as $report) {
-    $normalizedStatus = adminNormalizeReportStatus($report['status']);
-    if (isset($statusCounts[$normalizedStatus])) {
-        $statusCounts[$normalizedStatus]++;
-    }
-}
-
-$activeReports = $statusCounts['Active'];
-$inCustodyReports = $statusCounts['In Custody'];
-$resolvedReports = $statusCounts['Resolved'];
-$archivedReports = $statusCounts['Archived'];
-
-// ==========================================
-// SEARCH AND FILTERS
-// ==========================================
-
-$search = trim($_GET['search'] ?? '');
-$typeFilter = $_GET['type'] ?? 'All';
-$statusFilter = $_GET['status'] ?? 'All';
+$search = clipText(trim(is_string($_GET['search'] ?? null) ? $_GET['search'] : ''), 100);
+$typeFilter = is_string($_GET['type'] ?? null) ? $_GET['type'] : 'All';
+$statusFilter = is_string($_GET['status'] ?? null) ? $_GET['status'] : 'All';
 
 $allowedTypes = ['All', 'Lost', 'Found'];
 $allowedStatuses = ['All', 'Active', 'In Custody', 'Resolved', 'Archived'];
@@ -264,30 +204,117 @@ if (!in_array($statusFilter, $allowedStatuses, true)) {
     $statusFilter = 'All';
 }
 
-$filteredReports = array_values(array_filter(
-    $reports,
-    function ($report) use ($search, $typeFilter, $statusFilter) {
+// The filter's display status => every stored status it covers (matches adminNormalizeReportStatus()).
+$statusGroups = [
+    'Active' => ['Active', 'Open'],
+    'In Custody' => ['In Custody'],
+    'Resolved' => ['Resolved', 'Completed', 'Claimed'],
+    'Archived' => ['Archived'],
+];
 
-        $searchableText = implode(' ', [
-            $report['id'],
-            $report['item'],
-            $report['category'],
-            $report['location'],
-            $report['reporter']
-        ]);
+$where = [];
+$params = [];
 
-        $matchesSearch = $search === ''
-            || stripos($searchableText, $search) !== false;
-
-        $matchesType = $typeFilter === 'All'
-            || $report['type'] === $typeFilter;
-
-        $matchesStatus = $statusFilter === 'All'
-            || adminNormalizeReportStatus($report['status']) === adminNormalizeReportStatus($statusFilter);
-
-        return $matchesSearch && $matchesType && $matchesStatus;
+if ($search !== '') {
+    if (preg_match('/^RPT-?0*(\d{1,9})$/i', $search, $m)) {
+        // "RPT-0005" (the format used by notification links) is an exact, index-backed lookup.
+        $where[] = 'r.report_id = ?';
+        $params[] = (int) $m[1];
+    } else {
+        $textMatch = [];
+        foreach (array_slice(preg_split('/\s+/', $search, -1, PREG_SPLIT_NO_EMPTY), 0, 5) as $term) {
+            $textMatch[] = '(r.item_name ILIKE ? OR c.category_name ILIKE ? OR r.location ILIKE ? OR u.full_name ILIKE ?)';
+            array_push($params, ...array_fill(0, 4, likeTerm($term)));
+        }
+        $idMatch = '';
+        if (preg_match('/^\d{1,9}$/', $search)) { // a bare number may also be a report number
+            $idMatch = 'r.report_id = ? OR ';
+            array_unshift($params, (int) $search);
+        }
+        $where[] = '(' . $idMatch . '(' . implode(' AND ', $textMatch) . '))';
     }
-));
+}
+
+if ($typeFilter !== 'All') {
+    $where[] = 'r.report_type = ?';
+    $params[] = $typeFilter;
+}
+
+if ($statusFilter !== 'All') {
+    $group = $statusGroups[$statusFilter];
+    $where[] = 'r.status IN (' . implode(',', array_fill(0, count($group), '?')) . ')';
+    array_push($params, ...$group);
+}
+
+$whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+$fromSql = 'FROM reports r JOIN categories c ON c.category_id = r.category_id JOIN users u ON u.user_id = r.user_id';
+
+// ==========================================
+// STATISTICS (one aggregate query, never a PHP loop over rows)
+// ==========================================
+
+$counts = $pdo->query(
+    "SELECT COUNT(*) AS total,
+            COUNT(*) FILTER (WHERE status IN ('Active', 'Open')) AS active,
+            COUNT(*) FILTER (WHERE status = 'In Custody') AS in_custody,
+            COUNT(*) FILTER (WHERE status IN ('Resolved', 'Completed', 'Claimed')) AS resolved,
+            COUNT(*) FILTER (WHERE status = 'Archived') AS archived
+     FROM reports"
+)->fetch();
+
+$totalReports = (int) $counts['total'];
+$activeReports = (int) $counts['active'];
+$inCustodyReports = (int) $counts['in_custody'];
+$resolvedReports = (int) $counts['resolved'];
+$archivedReports = (int) $counts['archived'];
+
+// ==========================================
+// REPORT DATA (only the current page is fetched)
+// ==========================================
+
+if ($where) {
+    $countStmt = $pdo->prepare("SELECT COUNT(*) $fromSql $whereSql");
+    $countStmt->execute($params);
+    $filteredTotal = (int) $countStmt->fetchColumn();
+} else {
+    $filteredTotal = $totalReports;
+}
+
+$pager = paginate($filteredTotal, pageParam(), 20);
+$pagerNoun = 'reports';
+
+$rowStmt = $pdo->prepare(
+    "SELECT r.report_id, r.item_name, r.report_type, r.description, r.date_occurred, r.location,
+            r.photo_path, r.status, r.brand, r.item_color, c.category_name, u.full_name AS reporter, u.institutional_email
+     $fromSql $whereSql
+     ORDER BY r.report_id DESC
+     LIMIT ? OFFSET ?"
+);
+$rowStmt->execute(array_merge($params, [$pager['perPage'], $pager['offset']]));
+
+$reports = [];
+
+foreach ($rowStmt as $row) {
+    $reports[] = [
+        'pk' => $row['report_id'],
+        'id' => adminCode('RPT', $row['report_id']),
+        'item' => $row['item_name'],
+        'type' => $row['report_type'],
+        'category' => $row['category_name'],
+        'location' => $row['location'],
+        'date' => $row['date_occurred'],
+        'reporter' => $row['reporter'] ?? '',
+        'status' => $row['status'],
+        'description' => $row['description'],
+        'contact' => $row['institutional_email'],
+        'photo' => $row['photo_path'] ?? '',
+        'brand' => $row['brand'] ?? '',
+        'color' => $row['item_color'] ?? '',
+        'image' => $row['photo_path'] ? (preg_match('#^https?://#i', $row['photo_path']) ? $row['photo_path'] : '../' . ltrim($row['photo_path'], '/')) : ''
+    ];
+}
+
+$filteredReports = $reports; // the rows of the current page, rendered by the table below
 
 require __DIR__ . '/includes/head.php';
 
@@ -399,7 +426,7 @@ require __DIR__ . '/includes/head.php';
                     </div>
 
                     <span class="reports-count" id="reportsCount">
-                        <?= count($filteredReports) ?> of <?= $totalReports ?> reports
+                        <?= number_format($filteredTotal) ?> of <?= number_format($totalReports) ?> reports
                     </span>
                 </div>
 
@@ -641,6 +668,8 @@ require __DIR__ . '/includes/head.php';
                     </table>
 
                 </div>
+
+                <?php require __DIR__ . '/components/pagination.php'; ?>
 
             </div>
 

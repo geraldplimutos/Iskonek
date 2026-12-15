@@ -40,3 +40,12 @@ if (grid) {
         chips[0].click();
     });
 }
+
+// Browse page: filtering, sorting and paging are done by the server (PostgreSQL).
+// This script only submits the form when a dropdown changes; typing in the search box submits with Enter.
+const browseForm = document.getElementById('browseForm');
+if (browseForm) {
+    ['categoryFilter', 'sortItems'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('change', () => browseForm.submit());
+    });
+}

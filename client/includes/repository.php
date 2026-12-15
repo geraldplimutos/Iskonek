@@ -34,7 +34,7 @@ function createUser(array $in): array {
 function setPassword(int $userId, string $password): void {
     db()->prepare('UPDATE users SET password_hash=? WHERE user_id=?')->execute([password_hash($password, PASSWORD_DEFAULT), $userId]);
 }
-function reportSelect(): string
+function reportSelect(string $from = 'reports r'): string
 {
     return "
         SELECT
@@ -49,7 +49,7 @@ function reportSelect(): string
             r.location,
             r.date_occurred,
             r.photo_path AS photo,
-            CASE WHEN r.status IN ('Completed', 'Resolved', 'Archived') THEN 'Completed' ELSE 'Open' END AS status,
+            CASE WHEN r.status IN ('Completed', 'Resolved', 'Claimed', 'Archived') THEN 'Completed' ELSE 'Open' END AS status,
             CASE WHEN r.status = 'Archived' THEN 1 ELSE 0 END AS is_archived,
             CASE
                 WHEN r.report_type = 'Found' AND (
@@ -57,12 +57,12 @@ function reportSelect(): string
                     OR r.status = 'In Custody'
                     OR (
                         u.role = 'Admin'
-                        AND r.status NOT IN ('Completed', 'Resolved', 'Archived')
+                        AND r.status NOT IN ('Completed', 'Resolved', 'Claimed', 'Archived')
                     )
                 ) THEN 'at_famo'
                 ELSE 'with_finder'
             END AS custody,
-            CASE WHEN r.status IN ('Completed', 'Resolved', 'Archived') THEN r.updated_at ELSE NULL END AS resolved_at,
+            CASE WHEN r.status IN ('Completed', 'Resolved', 'Claimed', 'Archived') THEN r.updated_at ELSE NULL END AS resolved_at,
             CASE WHEN u.role = 'Admin' THEN FALSE ELSE r.show_email END AS show_email,
             CASE WHEN u.role = 'Admin' THEN FALSE ELSE r.show_contact END AS show_contact,
             r.created_at,
@@ -71,7 +71,7 @@ function reportSelect(): string
             COALESCE(u.section, '') AS reporter_section,
             CASE WHEN u.role = 'Admin' THEN '' ELSE u.institutional_email END AS reporter_email,
             CASE WHEN u.role = 'Admin' THEN '' ELSE COALESCE(u.contact, '') END AS reporter_contact
-        FROM reports r
+        FROM {$from}
         JOIN users u ON u.user_id = r.user_id
         JOIN categories c ON c.category_id = r.category_id
         LEFT JOIN item_custody ic
@@ -79,28 +79,103 @@ function reportSelect(): string
             AND ic.is_currently_held = TRUE
     ";
 }
-function getReports(): array { return db()->query(reportSelect()." ORDER BY r.created_at DESC,r.report_id DESC")->fetchAll(); }
-function getReport(int $id): ?array { $s=db()->prepare(reportSelect()." WHERE r.report_id=?");$s->execute([$id]);return $s->fetch() ?: null; }
-function getBrowsableReports(): array
+/* ---------- Pagination and filtering (all work is done by PostgreSQL) ---------- */
+const REPORTS_PER_PAGE = 20;
+const REPORT_SORTS = [
+    'newest' => 'r.created_at DESC, r.report_id DESC',
+    'oldest' => 'r.created_at ASC, r.report_id ASC',
+    'az'     => 'r.item_name ASC, r.report_id DESC',
+];
+
+/** Page maths shared by every paginated list. $total is the number of matching rows. */
+function paginate(int $total, int $page, int $perPage = REPORTS_PER_PAGE): array
 {
-    return array_values(array_filter(
-        getReports(),
-        fn($report) => empty($report['is_archived'])
-            && (
-                $report['status'] === 'Open'
-                || $report['status'] === 'Completed'
-                    && $report['resolved_at']
-                    && strtotime($report['resolved_at']) >= time() - RESOLVED_VISIBLE_HOURS * 3600
-            )
-    ));
+    $pages = max(1, (int) ceil($total / $perPage));
+    $page = min(max(1, $page), $pages);
+    return ['total' => $total, 'page' => $page, 'pages' => $pages, 'perPage' => $perPage, 'offset' => ($page - 1) * $perPage];
 }
-function getUserReports(int $userId): array { $s=db()->prepare(reportSelect()." WHERE r.user_id=? AND COALESCE(u.role, '') <> 'Admin' ORDER BY r.created_at DESC");$s->execute([$userId]);return $s->fetchAll(); }
+
+/** Student-facing category names (config/lookups.php) mapped to the names stored in the categories table. */
+function reportCategoryName(string $name): string
+{
+    $map = ['Electronics' => 'Electronics & Gadgets', 'Identification' => 'IDs & Cards', 'Bags' => 'Bags & Wallets',
+            'Personal Belongings' => 'Personal Items', 'School Supplies' => 'Documents & Books', 'Accessories' => 'Personal Items'];
+    return $map[$name] ?? $name;
+}
+
+/** First $max characters of $text (works with or without the mbstring extension). */
+function clipText(string $text, int $max): string
+{
+    return function_exists('mb_substr') ? mb_substr($text, 0, $max) : substr($text, 0, $max);
+}
+
+/** Escapes LIKE wildcards so a typed % or _ is searched literally. */
+function likeTerm(string $term): string { return '%' . addcslashes($term, '%_\\') . '%'; }
+
+/**
+ * WHERE clause for the Browse list: not archived, and either open or resolved within RESOLVED_VISIBLE_HOURS.
+ * $f may hold type (Lost|Found), category (student-facing name) and q (search words, all must match).
+ * Returns [sql, params]; expects the aliases r (reports) and c (categories).
+ */
+function browseFilter(array $f): array
+{
+    $done = "'Completed', 'Resolved', 'Claimed'";
+    $where = ["r.status <> 'Archived'", "(r.status NOT IN ($done) OR r.updated_at >= LOCALTIMESTAMP - (CAST(? AS INTEGER) * INTERVAL '1 hour'))"];
+    $params = [RESOLVED_VISIBLE_HOURS];
+    if (in_array($f['type'] ?? '', ['Lost', 'Found'], true)) { $where[] = 'r.report_type = ?'; $params[] = $f['type']; }
+    if (!empty($f['category'])) { $where[] = 'c.category_name = ?'; $params[] = reportCategoryName($f['category']); }
+    $terms = preg_split('/\s+/', trim((string) ($f['q'] ?? '')), -1, PREG_SPLIT_NO_EMPTY);
+    foreach (array_slice($terms, 0, 5) as $term) {
+        $where[] = '(r.item_name ILIKE ? OR r.brand ILIKE ? OR r.item_color ILIKE ? OR r.description ILIKE ? OR r.location ILIKE ? OR c.category_name ILIKE ?)';
+        array_push($params, ...array_fill(0, 6, likeTerm($term)));
+    }
+    return [implode(' AND ', $where), $params];
+}
+
+/**
+ * One page of Browse reports. Returns ['rows', 'total', 'page', 'pages', 'perPage'].
+ * Only the rows of the requested page are fetched; the heavy joins run on those rows alone.
+ * Pass $countTotal = false when only the first rows are needed (e.g. the home page).
+ */
+function reportsPage(array $f, int $page = 1, int $perPage = REPORTS_PER_PAGE, bool $countTotal = true): array
+{
+    [$where, $params] = browseFilter($f);
+    $order = REPORT_SORTS[$f['sort'] ?? 'newest'] ?? REPORT_SORTS['newest'];
+    $inner = 'FROM reports r JOIN categories c ON c.category_id = r.category_id WHERE ' . $where;
+
+    if ($countTotal) {
+        $count = db()->prepare('SELECT COUNT(*) ' . $inner);
+        $count->execute($params);
+        $pg = paginate((int) $count->fetchColumn(), $page, $perPage);
+    } else {
+        $pg = ['total' => 0, 'page' => 1, 'pages' => 1, 'perPage' => $perPage, 'offset' => 0];
+    }
+
+    $sql = reportSelect("(SELECT r.* $inner ORDER BY $order LIMIT ? OFFSET ?) r") . " ORDER BY $order";
+    $s = db()->prepare($sql);
+    $s->execute(array_merge($params, [$pg['perPage'], $pg['offset']]));
+    $pg['rows'] = $s->fetchAll();
+    if (!$countTotal) $pg['total'] = count($pg['rows']);
+    return $pg;
+}
+
+/** Newest reports, capped. Kept for compatibility; it never returns more than $limit rows. */
+function getReports(int $limit = 500): array
+{
+    $s = db()->prepare(reportSelect() . ' ORDER BY r.created_at DESC, r.report_id DESC LIMIT ?');
+    $s->execute([max(1, $limit)]);
+    return $s->fetchAll();
+}
+function getReport(int $id): ?array { $s=db()->prepare(reportSelect()." WHERE r.report_id=?");$s->execute([$id]);return $s->fetch() ?: null; }
+/** The first $limit Browse reports, newest first (filtering happens in PostgreSQL). */
+function getBrowsableReports(int $limit = REPORTS_PER_PAGE): array { return reportsPage([], 1, $limit, false)['rows']; }
+function countUserReports(int $userId): int { $s=db()->prepare("SELECT COUNT(*) FROM reports r JOIN users u ON u.user_id=r.user_id WHERE r.user_id=? AND COALESCE(u.role, '') <> 'Admin'");$s->execute([$userId]);return (int)$s->fetchColumn(); }
+function getUserReports(int $userId, int $limit = REPORTS_PER_PAGE, int $offset = 0): array { $s=db()->prepare(reportSelect()." WHERE r.user_id=? AND COALESCE(u.role, '') <> 'Admin' ORDER BY r.created_at DESC, r.report_id DESC LIMIT ? OFFSET ?");$s->execute([$userId, max(1,$limit), max(0,$offset)]);return $s->fetchAll(); }
 function createReport(array $in, ?string $photo, int $userId, bool $adminCreated = false): int {
     $db = db();
     $db->beginTransaction();
     try {
-        $map=['Electronics'=>'Electronics & Gadgets','Identification'=>'IDs & Cards','Bags'=>'Bags & Wallets','Personal Belongings'=>'Personal Items','School Supplies'=>'Documents & Books','Accessories'=>'Personal Items'];
-        $cat=$map[$in['category']] ?? $in['category'];
+        $cat=reportCategoryName($in['category']);
         $category=$db->prepare('SELECT category_id FROM categories WHERE LOWER(category_name)=LOWER(?) LIMIT 1');
         $category->execute([$cat]);
         $categoryId=$category->fetchColumn();
@@ -192,7 +267,8 @@ function setReportStatus(int $id,string $status,int $changedBy): void {
 function addNotification(int $userId,string $message,?int $reportId=null): void { $s=db()->prepare('INSERT INTO notifications(user_id,report_id,message) VALUES(?,?,?)');$s->execute([$userId,$reportId,$message]); }
 /** Tells every active admin about something that needs FaMO's attention. */
 function notifyAdmins(string $message, int $reportId): void { $s=db()->prepare("INSERT INTO notifications(user_id,report_id,message) SELECT user_id,?,? FROM users WHERE role='Admin' AND account_status='Active'");$s->execute([$reportId,$message]); }
-function getNotifications(int $userId): array { $s=db()->prepare('SELECT notification_id AS id,user_id,report_id,message,is_read,created_at FROM notifications WHERE user_id=? ORDER BY created_at DESC,notification_id DESC');$s->execute([$userId]);return $s->fetchAll(); }
+function countNotifications(int $userId): int { $s=db()->prepare('SELECT COUNT(*) FROM notifications WHERE user_id=?');$s->execute([$userId]);return (int)$s->fetchColumn(); }
+function getNotifications(int $userId, int $limit = REPORTS_PER_PAGE, int $offset = 0): array { $s=db()->prepare('SELECT notification_id AS id,user_id,report_id,message,is_read,created_at FROM notifications WHERE user_id=? ORDER BY created_at DESC,notification_id DESC LIMIT ? OFFSET ?');$s->execute([$userId, max(1,$limit), max(0,$offset)]);return $s->fetchAll(); }
 function countUnread(int $userId): int { $s=db()->prepare('SELECT COUNT(*) FROM notifications WHERE user_id=? AND is_read=FALSE');$s->execute([$userId]);return (int)$s->fetchColumn(); }
 function markNotificationRead(int $userId,int $id): ?int { $s=db()->prepare('UPDATE notifications SET is_read=TRUE WHERE notification_id=? AND user_id=? RETURNING report_id');$s->execute([$id,$userId]);return ($reportId=$s->fetchColumn()) ? (int)$reportId : null; }
 function markNotificationsRead(int $userId): void { $s=db()->prepare('UPDATE notifications SET is_read=TRUE WHERE user_id=?');$s->execute([$userId]); }

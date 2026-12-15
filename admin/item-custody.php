@@ -8,6 +8,101 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/mail.php';
 require_once __DIR__ . '/includes/helpers.php';
 
+// AJAX endpoint for the Add Custody report picker. Only one page of eligible
+// Found reports is returned at a time, keeping the modal fast even for large datasets.
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['ajax'] ?? '') === 'available_custody_reports') {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+
+    try {
+        $pickerSearch = trim((string)($_GET['q'] ?? ''));
+        $pickerCategory = trim((string)($_GET['category'] ?? ''));
+        $pickerPage = max(1, (int)($_GET['page'] ?? 1));
+        $pickerPerPage = 12;
+        $pickerWhere = [
+            "r.report_type = 'Found'",
+            "r.status NOT IN ('Resolved', 'Completed', 'Archived')",
+            'NOT EXISTS (SELECT 1 FROM item_custody ic WHERE ic.report_id = r.report_id AND ic.is_currently_held = TRUE)'
+        ];
+        $pickerParams = [];
+
+        if ($pickerSearch !== '') {
+            $pickerWhere[] = "(CAST(r.report_id AS TEXT) ILIKE ? OR r.item_name ILIKE ? OR COALESCE(r.description, '') ILIKE ? OR COALESCE(r.location, '') ILIKE ? OR c.category_name ILIKE ?)";
+            $pickerTerm = '%' . addcslashes($pickerSearch, '%_\\') . '%';
+            array_push($pickerParams, $pickerTerm, $pickerTerm, $pickerTerm, $pickerTerm, $pickerTerm);
+        }
+        if ($pickerCategory !== '') {
+            $pickerWhere[] = 'c.category_name = ?';
+            $pickerParams[] = $pickerCategory;
+        }
+        $pickerWhereSql = implode(' AND ', $pickerWhere);
+
+        $pickerCount = $pdo->prepare("SELECT COUNT(*) FROM reports r JOIN categories c ON c.category_id = r.category_id WHERE $pickerWhereSql");
+        $pickerCount->execute($pickerParams);
+        $pickerTotal = (int)$pickerCount->fetchColumn();
+        $pickerPages = max(1, (int)ceil($pickerTotal / $pickerPerPage));
+        $pickerPage = min($pickerPage, $pickerPages);
+        $pickerOffset = ($pickerPage - 1) * $pickerPerPage;
+
+        $pickerStmt = $pdo->prepare(
+            "SELECT r.report_id, r.item_name, r.report_type, r.photo_path, r.location, c.category_name
+             FROM reports r
+             JOIN categories c ON c.category_id = r.category_id
+             WHERE $pickerWhereSql
+             ORDER BY r.report_id DESC
+             LIMIT ? OFFSET ?"
+        );
+        $pickerStmt->execute(array_merge($pickerParams, [$pickerPerPage, $pickerOffset]));
+        $pickerReports = $pickerStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        ob_start();
+        foreach ($pickerReports as $report) {
+            $photo = trim((string)($report['photo_path'] ?? ''));
+            $isRemotePhoto = preg_match('#^https?://#i', $photo) === 1;
+            $relativePhoto = ltrim($photo, '/');
+            $hasPhoto = $isRemotePhoto || str_starts_with($relativePhoto, 'assets/uploads/') || str_starts_with($relativePhoto, 'uploads/');
+            $photoSrc = $isRemotePhoto ? $photo : '../' . $relativePhoto;
+            ?>
+            <button type="button" class="custody-report-card" data-report-id="<?= (int)$report['report_id'] ?>">
+                <span class="custody-report-thumb">
+                    <?php if ($hasPhoto): ?>
+                        <img src="<?= htmlspecialchars($photoSrc, ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars((string)$report['item_name'], ENT_QUOTES, 'UTF-8') ?>" loading="lazy" decoding="async">
+                    <?php else: ?>
+                        <i class="bi bi-image" aria-hidden="true"></i>
+                    <?php endif; ?>
+                    <span class="status-pill status-found">Found</span>
+                </span>
+                <span class="custody-report-info">
+                    <span class="custody-report-title">#<?= (int)$report['report_id'] ?> - <?= htmlspecialchars((string)$report['item_name'], ENT_QUOTES, 'UTF-8') ?></span>
+                    <span class="custody-report-cat"><?= htmlspecialchars((string)$report['category_name'], ENT_QUOTES, 'UTF-8') ?></span>
+                    <span class="custody-report-loc"><i class="bi bi-geo-alt"></i> <?= htmlspecialchars((string)($report['location'] ?? 'Not specified'), ENT_QUOTES, 'UTF-8') ?></span>
+                </span>
+            </button>
+            <?php
+        }
+        $pickerHtml = ob_get_clean();
+
+        $pickerCategories = $pdo->query("SELECT DISTINCT c.category_name FROM reports r JOIN categories c ON c.category_id = r.category_id WHERE r.report_type = 'Found' AND r.status NOT IN ('Resolved', 'Completed', 'Archived') ORDER BY c.category_name")->fetchAll(PDO::FETCH_COLUMN);
+
+        echo json_encode([
+            'success' => true,
+            'categories' => $pickerCategories,
+            'html' => $pickerHtml,
+            'total' => $pickerTotal,
+            'page' => $pickerPage,
+            'perPage' => $pickerPerPage,
+            'totalPages' => $pickerPages,
+            'first' => $pickerTotal ? $pickerOffset + 1 : 0,
+            'last' => min($pickerOffset + $pickerPerPage, $pickerTotal)
+        ], JSON_UNESCAPED_SLASHES);
+    } catch (Throwable $error) {
+        error_log('ISKONEK available custody reports AJAX failed: ' . $error->getMessage());
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'Unable to load Found reports right now.']);
+    }
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
 
@@ -194,119 +289,66 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
-$availableReports = $pdo->query(
-    "SELECT r.report_id, r.item_name, r.description, r.report_type, r.photo_path, r.location, r.created_at, c.category_name
-     FROM reports r
-     JOIN categories c ON c.category_id = r.category_id
-     WHERE r.report_type = 'Found'
-       AND r.status NOT IN ('Resolved', 'Completed', 'Archived')
-       AND NOT EXISTS (
-           SELECT 1 FROM item_custody ic
-           WHERE ic.report_id = r.report_id AND ic.is_currently_held = TRUE
-       )
-     ORDER BY r.report_id DESC"
-)->fetchAll();
+// The Add Custody modal fetches eligible Found reports asynchronously in pages.
+// Do not preload report records or image paths during the main page request.
+$availableReports = [];
 
-$custodyRows = $pdo->query(
+function custodyEscape($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'); }
+function getCustodyStatusClass($status) {
+    return match ($status) { 'Available'=>'bg-primary-subtle text-primary', 'Claimed'=>'bg-success-subtle text-success', default=>'bg-light text-dark' };
+}
+
+// Search, filter, count and paginate in PostgreSQL. PHP only receives one page.
+$search = trim((string)($_GET['search'] ?? ''));
+$statusFilter = (string)($_GET['status'] ?? '');
+$categoryFilter = (string)($_GET['category'] ?? '');
+$page = max(1, (int)($_GET['page'] ?? 1));
+$perPage = 20;
+$where = ['1=1']; $params = [];
+if ($search !== '') {
+    $where[] = "(CAST(ic.custody_id AS TEXT) ILIKE ? OR CAST(ic.report_id AS TEXT) ILIKE ? OR r.item_name ILIKE ? OR c.category_name ILIKE ? OR COALESCE(ic.claimant_name,'') ILIKE ?)";
+    $term = '%' . addcslashes($search, '%_\\') . '%';
+    array_push($params, $term, $term, $term, $term, $term);
+}
+if (in_array($statusFilter, ['Available','Claimed'], true)) {
+    $where[] = 'ic.is_currently_held = ?'; $params[] = ($statusFilter === 'Available');
+}
+if ($categoryFilter !== '') { $where[] = 'c.category_name = ?'; $params[] = $categoryFilter; }
+$whereSql = implode(' AND ', $where);
+$countStmt = $pdo->prepare("SELECT COUNT(*) FROM item_custody ic JOIN reports r ON r.report_id=ic.report_id JOIN categories c ON c.category_id=r.category_id WHERE $whereSql");
+$countStmt->execute($params);
+$totalItems = (int)$countStmt->fetchColumn();
+$totalPages = max(1, (int)ceil($totalItems / $perPage));
+$page = min($page, $totalPages); $offset = ($page - 1) * $perPage;
+
+$rowsStmt = $pdo->prepare(
     "SELECT ic.custody_id, ic.report_id, ic.received_at, ic.is_currently_held, ic.released_at,
-            r.item_name, r.description, c.category_name,
-            ic.claimant_name, ic.claimant_student_id, ic.claimant_email, ic.release_remarks,
-            u.full_name AS received_by_name, ru.full_name AS released_by_name
-     FROM item_custody ic
-     JOIN reports r ON r.report_id = ic.report_id
-     JOIN categories c ON c.category_id = r.category_id
-     JOIN users u ON u.user_id = ic.received_by
-     LEFT JOIN users ru ON ru.user_id = ic.released_by
-     ORDER BY ic.custody_id DESC"
-)->fetchAll();
-
-$custodyRecords = [];
-
+            r.item_name, r.description, c.category_name, ic.claimant_name, ic.claimant_student_id,
+            ic.claimant_email, ic.release_remarks, u.full_name AS received_by_name, ru.full_name AS released_by_name
+     FROM item_custody ic JOIN reports r ON r.report_id=ic.report_id
+     JOIN categories c ON c.category_id=r.category_id JOIN users u ON u.user_id=ic.received_by
+     LEFT JOIN users ru ON ru.user_id=ic.released_by
+     WHERE $whereSql ORDER BY ic.custody_id DESC LIMIT ? OFFSET ?"
+);
+$rowsStmt->execute(array_merge($params, [$perPage, $offset]));
+$custodyRows = $rowsStmt->fetchAll();
+$filteredRecords = [];
 foreach ($custodyRows as $row) {
-    $custodyRecords[] = [
-        'pk' => $row['custody_id'],
-        'custody_id' => adminCode('CUS', $row['custody_id']),
-        'report_id' => adminCode('RPT', $row['report_id']),
-        'item_name' => $row['item_name'],
-        'category' => $row['category_name'],
-        'description' => $row['description'],
-        'date_received' => date('Y-m-d', strtotime($row['received_at'])),
-        'received_by' => $row['received_by_name'],
-        'storage_location' => '',
-        'status' => $row['is_currently_held'] ? 'Available' : 'Claimed',
-        'claimed_by' => $row['claimant_name'] ?? ($row['released_by_name'] ?? ''),
-        'released_by' => $row['released_by_name'] ?? '',
-        'date_claimed' => $row['released_at'] ? date('Y-m-d', strtotime($row['released_at'])) : '',
-        'claimant_name' => $row['claimant_name'] ?? '',
-        'claimant_student_id' => $row['claimant_student_id'] ?? '',
-        'claimant_email' => $row['claimant_email'] ?? '',
-        'release_remarks' => $row['release_remarks'] ?? ''
+    $filteredRecords[] = [
+        'pk'=>$row['custody_id'], 'custody_id'=>adminCode('CUS',$row['custody_id']),
+        'report_id'=>adminCode('RPT',$row['report_id']), 'item_name'=>$row['item_name'],
+        'category'=>$row['category_name'], 'description'=>$row['description'],
+        'date_received'=>date('Y-m-d',strtotime($row['received_at'])), 'received_by'=>$row['received_by_name'],
+        'storage_location'=>'', 'status'=>$row['is_currently_held']?'Available':'Claimed',
+        'claimed_by'=>$row['claimant_name']??($row['released_by_name']??''), 'released_by'=>$row['released_by_name']??'',
+        'date_claimed'=>$row['released_at']?date('Y-m-d',strtotime($row['released_at'])):'',
+        'claimant_name'=>$row['claimant_name']??'', 'claimant_student_id'=>$row['claimant_student_id']??'',
+        'claimant_email'=>$row['claimant_email']??'', 'release_remarks'=>$row['release_remarks']??''
     ];
 }
-
-function custodyEscape($value)
-{
-    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
-}
-
-function getCustodyStatusClass($status)
-{
-    return match ($status) {
-        'Available' => 'bg-primary-subtle text-primary',
-        'Claimed' => 'bg-success-subtle text-success',
-        default => 'bg-light text-dark'
-    };
-}
-
-/*
-|--------------------------------------------------------------------------
-| SEARCH AND FILTER
-|--------------------------------------------------------------------------
-*/
-
-$search = trim($_GET['search'] ?? '');
-$statusFilter = $_GET['status'] ?? '';
-$categoryFilter = $_GET['category'] ?? '';
-
-$filteredRecords = array_filter($custodyRecords, function ($record) use (
-    $search,
-    $statusFilter,
-    $categoryFilter
-) {
-    $matchesSearch = $search === '' ||
-        stripos($record['custody_id'], $search) !== false ||
-        stripos($record['report_id'], $search) !== false ||
-        stripos($record['item_name'], $search) !== false ||
-        stripos($record['storage_location'], $search) !== false;
-
-    $matchesStatus = $statusFilter === '' ||
-        $record['status'] === $statusFilter;
-
-    $matchesCategory = $categoryFilter === '' ||
-        $record['category'] === $categoryFilter;
-
-    return $matchesSearch && $matchesStatus && $matchesCategory;
-});
-
-$filteredRecords = array_values($filteredRecords);
-
-/*
-|--------------------------------------------------------------------------
-| SUMMARY COUNTS
-|--------------------------------------------------------------------------
-*/
-
-$totalItems = count($custodyRecords);
-
-$availableItems = count(array_filter(
-    $custodyRecords,
-    fn($record) => $record['status'] === 'Available'
-));
-
-$claimedItems = count(array_filter(
-    $custodyRecords,
-    fn($record) => $record['status'] === 'Claimed'
-));
+$summary = $pdo->query("SELECT COUNT(*) total, COUNT(*) FILTER (WHERE is_currently_held=TRUE) available, COUNT(*) FILTER (WHERE is_currently_held=FALSE) claimed FROM item_custody")->fetch();
+$totalAllItems=(int)$summary['total']; $availableItems=(int)$summary['available']; $claimedItems=(int)$summary['claimed'];
+$categoryOptions=$pdo->query("SELECT DISTINCT c.category_name FROM item_custody ic JOIN reports r ON r.report_id=ic.report_id JOIN categories c ON c.category_id=r.category_id ORDER BY c.category_name")->fetchAll(PDO::FETCH_COLUMN);
 
 require __DIR__ . '/includes/head.php';
 ?>
@@ -353,7 +395,7 @@ require __DIR__ . '/includes/head.php';
                                 <div>
                                     <p class="text-muted small mb-1">Total Items</p>
                                     <h3 class="fw-bold mb-0" id="totalCustodyCount">
-                                        <?= $totalItems ?>
+                                        <?= $totalAllItems ?>
                                     </h3>
                                 </div>
                                 <div class="rounded-3 bg-danger-subtle text-danger p-3">
@@ -419,7 +461,7 @@ require __DIR__ . '/includes/head.php';
                         </div>
 
                         <span class="badge bg-light text-dark border">
-                            <?= count($filteredRecords) ?> Records
+                            <?= number_format($totalItems) ?> Records
                         </span>
                     </div>
 
@@ -456,9 +498,7 @@ require __DIR__ . '/includes/head.php';
                             <select name="category" class="form-select">
                                 <option value="">All Categories</option>
                                 <?php
-                                $categories = array_unique(array_column($custodyRecords, 'category'));
-                                sort($categories);
-                                foreach ($categories as $category):
+                                foreach ($categoryOptions as $category):
                                 ?>
                                     <option
                                         value="<?= custodyEscape($category) ?>"
@@ -593,24 +633,23 @@ require __DIR__ . '/includes/head.php';
 
                 </div>
 
-<!-- CUSTODY TABLE PAGINATION -->
-<div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-3 mt-3">
-
-    <small class="text-muted" id="custodyPaginationInfo">
-        Showing 0–0 of 0 records
-    </small>
-
-    <nav aria-label="Custody records pagination">
-        <ul class="pagination pagination-sm mb-0" id="custodyPagination">
-        </ul>
-    </nav>
-
+<?php
+$firstRecord = $totalItems ? $offset + 1 : 0;
+$lastRecord = min($offset + $perPage, $totalItems);
+$queryBase = ['search'=>$search, 'status'=>$statusFilter, 'category'=>$categoryFilter];
+?>
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-3 p-3 border-top">
+    <small class="text-muted">Showing <?= $firstRecord ?>–<?= $lastRecord ?> of <?= number_format($totalItems) ?> records · Page <?= $page ?> of <?= $totalPages ?></small>
+    <nav aria-label="Custody records pagination"><ul class="pagination pagination-sm mb-0">
+        <li class="page-item <?= $page<=1?'disabled':'' ?>"><a class="page-link" href="?<?= custodyEscape(http_build_query($queryBase+['page'=>max(1,$page-1)])) ?>">Previous</a></li>
+        <li class="page-item <?= $page>=$totalPages?'disabled':'' ?>"><a class="page-link" href="?<?= custodyEscape(http_build_query($queryBase+['page'=>min($totalPages,$page+1)])) ?>">Next</a></li>
+    </ul></nav>
 </div>
 
 
                 <div class="card-footer bg-white border-0 px-3 px-md-4 py-3">
                     <small class="text-muted">
-                        Showing <?= count($filteredRecords) ?> of <?= $totalItems ?> custody records
+                        Showing <?= $firstRecord ?>–<?= $lastRecord ?> of <?= number_format($totalItems) ?> matching custody records
                     </small>
                 </div>
 

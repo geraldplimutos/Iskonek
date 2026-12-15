@@ -599,7 +599,134 @@ document.addEventListener('DOMContentLoaded', function () {
     // The add-custody form posts natively to item-custody.php (action=add_custody).
     // Picking a report card fills the hidden report_id and enables submission.
 
-    const custodyReportGrid = $('.custody-report-grid');
+    const custodyReportGrid = $('#availableCustodyReports');
+    const custodyPickerModal = $('#addCustodyModal');
+    const custodyPickerSearch = $('#availableReportSearch');
+    const custodyPickerCategory = $('#availableReportCategory');
+    const custodyPickerCount = $('#availableReportCount');
+    const custodyPickerPageInfo = $('#availableReportPageInfo');
+    const custodyPickerPagination = $('#availableReportPagination');
+    let custodyPickerPage = 1;
+    let custodyPickerTimer = null;
+    let custodyPickerRequest = null;
+    let custodyPickerCategoriesLoaded = false;
+
+    function renderCustodyPickerPagination(currentPage, totalPages) {
+        if (!custodyPickerPagination) return;
+        custodyPickerPagination.innerHTML = '';
+        if (totalPages <= 1) return;
+
+        const addPage = (label, page, disabled, active) => {
+            const li = document.createElement('li');
+            li.className = `page-item${disabled ? ' disabled' : ''}${active ? ' active' : ''}`;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'page-link';
+            button.textContent = label;
+            button.disabled = disabled;
+            button.dataset.page = String(page);
+            li.appendChild(button);
+            custodyPickerPagination.appendChild(li);
+        };
+
+        addPage('Previous', currentPage - 1, currentPage <= 1, false);
+        // Show a compact window of page numbers instead of creating a huge pager.
+        const first = Math.max(1, currentPage - 2);
+        const last = Math.min(totalPages, currentPage + 2);
+        if (first > 1) {
+            addPage('1', 1, false, currentPage === 1);
+            if (first > 2) {
+                const dots = document.createElement('li');
+                dots.className = 'page-item disabled';
+                dots.innerHTML = '<span class="page-link">…</span>';
+                custodyPickerPagination.appendChild(dots);
+            }
+        }
+        for (let page = first; page <= last; page++) addPage(String(page), page, false, page === currentPage);
+        if (last < totalPages) {
+            if (last < totalPages - 1) {
+                const dots = document.createElement('li');
+                dots.className = 'page-item disabled';
+                dots.innerHTML = '<span class="page-link">…</span>';
+                custodyPickerPagination.appendChild(dots);
+            }
+            addPage(String(totalPages), totalPages, false, currentPage === totalPages);
+        }
+        addPage('Next', currentPage + 1, currentPage >= totalPages, false);
+    }
+
+    async function loadAvailableCustodyReports(page = 1) {
+        if (!custodyReportGrid) return;
+        custodyPickerPage = page;
+        if (custodyPickerRequest) custodyPickerRequest.abort();
+        custodyPickerRequest = new AbortController();
+        custodyReportGrid.innerHTML = '<p class="text-muted small mb-0">Loading Found reports…</p>';
+        if (custodyPickerCount) custodyPickerCount.textContent = 'Loading eligible reports…';
+
+        const params = new URLSearchParams({
+            ajax: 'available_custody_reports',
+            page: String(page),
+            q: custodyPickerSearch?.value.trim() || '',
+            category: custodyPickerCategory?.value || ''
+        });
+
+        try {
+            const response = await fetch(`item-custody.php?${params.toString()}`, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                signal: custodyPickerRequest.signal
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) throw new Error(result.message || 'Could not load reports.');
+
+            custodyReportGrid.innerHTML = result.html || '<p class="text-muted small mb-0">No eligible Found reports match your search.</p>';
+            if (custodyPickerCount) {
+                custodyPickerCount.textContent = `${Number(result.total).toLocaleString()} eligible Found report${result.total === 1 ? '' : 's'} available`;
+            }
+            if (custodyPickerPageInfo) {
+                custodyPickerPageInfo.textContent = result.total
+                    ? `Showing ${result.first}–${result.last} of ${Number(result.total).toLocaleString()}`
+                    : 'No reports to display';
+            }
+            renderCustodyPickerPagination(result.page, result.totalPages);
+
+            if (!custodyPickerCategoriesLoaded && custodyPickerCategory && Array.isArray(result.categories)) {
+                const selected = custodyPickerCategory.value;
+                result.categories.forEach(category => {
+                    const option = document.createElement('option');
+                    option.value = category;
+                    option.textContent = category;
+                    custodyPickerCategory.appendChild(option);
+                });
+                custodyPickerCategory.value = selected;
+                custodyPickerCategoriesLoaded = true;
+            }
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            custodyReportGrid.innerHTML = '<p class="text-danger small mb-0">Unable to load reports. Please try again.</p>';
+            if (custodyPickerCount) custodyPickerCount.textContent = error.message;
+            if (custodyPickerPageInfo) custodyPickerPageInfo.textContent = '';
+            if (custodyPickerPagination) custodyPickerPagination.innerHTML = '';
+        }
+    }
+
+    custodyPickerModal?.addEventListener('shown.bs.modal', function () {
+        loadAvailableCustodyReports(1);
+    });
+
+    custodyPickerSearch?.addEventListener('input', function () {
+        clearTimeout(custodyPickerTimer);
+        custodyPickerTimer = setTimeout(() => loadAvailableCustodyReports(1), 300);
+    });
+
+    custodyPickerCategory?.addEventListener('change', function () {
+        loadAvailableCustodyReports(1);
+    });
+
+    custodyPickerPagination?.addEventListener('click', function (event) {
+        const button = event.target.closest('button[data-page]');
+        if (!button || button.disabled) return;
+        loadAvailableCustodyReports(Number(button.dataset.page));
+    });
 
     custodyReportGrid?.addEventListener('click', function (event) {
         const card = event.target.closest('.custody-report-card');

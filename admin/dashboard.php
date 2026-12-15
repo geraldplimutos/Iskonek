@@ -16,7 +16,7 @@ $counts = $pdo->query(
         COUNT(*) AS total,
         COUNT(*) FILTER (WHERE status IN ('Active', 'Open')) AS active,
         COUNT(*) FILTER (WHERE status = 'In Custody') AS in_custody,
-        COUNT(*) FILTER (WHERE status IN ('Resolved', 'Completed')) AS resolved
+        COUNT(*) FILTER (WHERE status IN ('Resolved', 'Completed', 'Claimed')) AS resolved
      FROM reports"
 )->fetch();
 

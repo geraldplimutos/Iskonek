@@ -48,51 +48,30 @@ $availableReports = $availableReports ?? [];
                         Select a Report
                     </h6>
 
-                    <div class="custody-report-grid mb-3">
-                        <?php if (!$availableReports): ?>
-                            <p class="text-muted small mb-0">No active reports are available for custody.</p>
-                        <?php endif; ?>
-
-                        <?php foreach ($availableReports as $report): ?>
-                            <?php
-                            $photo = trim((string) ($report['photo_path'] ?? ''));
-                            $isRemotePhoto = preg_match('#^https?://#i', $photo) === 1;
-                            $relativePhoto = ltrim($photo, '/');
-                            $hasPhoto = $isRemotePhoto
-                                || str_starts_with($relativePhoto, 'assets/uploads/')
-                                || str_starts_with($relativePhoto, 'uploads/');
-                            $photoSrc = $isRemotePhoto ? $photo : '../' . $relativePhoto;
-                            ?>
-                            <button
-                                type="button"
-                                class="custody-report-card"
-                                data-report-id="<?= (int) $report['report_id'] ?>"
-                            >
-                                <span class="custody-report-thumb">
-                                    <?php if ($hasPhoto): ?>
-                                        <img src="<?= custodyEscape($photoSrc) ?>" alt="<?= custodyEscape($report['item_name']) ?>">
-                                    <?php else: ?>
-                                        <i class="bi bi-image" aria-hidden="true"></i>
-                                    <?php endif; ?>
-
-                                    <span class="status-pill <?= strtolower($report['report_type']) === 'found' ? 'status-found' : 'status-lost' ?>">
-                                        <?= custodyEscape($report['report_type']) ?>
-                                    </span>
-                                </span>
-
-                                <span class="custody-report-info">
-                                    <span class="custody-report-title">
-                                        #<?= (int) $report['report_id'] ?> - <?= custodyEscape($report['item_name']) ?>
-                                    </span>
-                                    <span class="custody-report-cat"><?= custodyEscape($report['category_name']) ?></span>
-                                    <span class="custody-report-loc">
-                                        <i class="bi bi-geo-alt"></i> <?= custodyEscape($report['location']) ?>
-                                    </span>
-                                </span>
-                            </button>
-                        <?php endforeach; ?>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-8">
+                            <div class="input-group">
+                                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                                <input type="search" id="availableReportSearch" class="form-control" placeholder="Search all eligible Found reports..." autocomplete="off">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <select id="availableReportCategory" class="form-select" aria-label="Filter reports by category">
+                                <option value="">All Categories</option>
+                            </select>
+                        </div>
                     </div>
 
+                    <div class="small text-muted mb-2" id="availableReportCount" aria-live="polite">Open this window to load Found reports.</div>
+                    <div class="custody-report-grid mb-2" id="availableCustodyReports" aria-live="polite">
+                        <p class="text-muted small mb-0">Found reports will load when this window opens.</p>
+                    </div>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <small class="text-muted" id="availableReportPageInfo"> </small>
+                        <nav aria-label="Found reports pagination">
+                            <ul class="pagination pagination-sm mb-0" id="availableReportPagination"></ul>
+                        </nav>
+                    </div>
                     <input type="hidden" name="report_id" id="custodyReportId" required>
 
                     <div class="row g-3">
